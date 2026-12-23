@@ -89,6 +89,7 @@ import org.opencms.security.CmsAccessControlList;
 import org.opencms.security.CmsDefaultPermissionHandler;
 import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsHeliosSecurityFilter;
+import org.opencms.security.CmsJspPolicy;
 import org.opencms.security.CmsOrganizationalUnit;
 import org.opencms.security.CmsPermissionSet;
 import org.opencms.security.CmsPermissionSetCustom;
@@ -798,6 +799,8 @@ public final class CmsSecurityManager {
     public void chtype(CmsRequestContext context, CmsResource resource, int type)
     throws CmsException, CmsSecurityException {
 
+        CmsJspPolicy.check(context, resource.getRootPath(), type);
+
         try (CmsModificationContext modContext = CmsModificationContext.acquire(context)) {
             CmsDbContext dbc = m_dbContextFactory.getDbContext(context);
             try {
@@ -921,6 +924,8 @@ public final class CmsSecurityManager {
         String destination,
         CmsResource.CmsResourceCopyMode siblingMode)
     throws CmsException, CmsSecurityException {
+
+        CmsJspPolicy.check(context, destination, source.getTypeId());
 
         if ((CmsModificationContext.isInOnlineFolder(destination) != CmsModificationContext.isInOnlineFolder(
             source.getRootPath())) && (siblingMode != CmsResource.COPY_AS_NEW)) {
@@ -1224,6 +1229,8 @@ public final class CmsSecurityManager {
         List<CmsProperty> properties)
     throws CmsVfsResourceAlreadyExistsException, CmsVfsException, CmsException {
 
+        CmsJspPolicy.check(context, resourcePath, resource.getTypeId());
+
         try (CmsModificationContext modContext = CmsModificationContext.acquire(context)) {
             if (existsResource(context, resourcePath, CmsResourceFilter.IGNORE_EXPIRATION)) {
                 // check if the resource already exists by name
@@ -1278,6 +1285,8 @@ public final class CmsSecurityManager {
         List<CmsProperty> properties)
     throws CmsException {
 
+        CmsJspPolicy.check(context, resourcename, type);
+
         String checkExistsPath = "/".equals(resourcename) ? "/" : CmsFileUtil.removeTrailingSeparator(resourcename);
         // We use checkExistsPath instead of resourcename because when creating a folder /foo/bar/, we want to fail
         // if a file /foo/bar already exists.
@@ -1325,6 +1334,8 @@ public final class CmsSecurityManager {
         String destination,
         List<CmsProperty> properties)
     throws CmsException {
+
+        CmsJspPolicy.check(context, destination, source.getTypeId());
 
         CmsDbContext dbc = m_dbContextFactory.getDbContext(context);
         CmsResource sibling = null;
@@ -3527,6 +3538,8 @@ public final class CmsSecurityManager {
         boolean importCase)
     throws CmsException {
 
+        CmsJspPolicy.check(context, resourcePath, resource.getTypeId());
+
         try (CmsModificationContext modContext = CmsModificationContext.acquire(context)) {
             CmsDbContext dbc = m_dbContextFactory.getDbContext(context);
             CmsResource newResource = null;
@@ -4038,6 +4051,8 @@ public final class CmsSecurityManager {
      */
     public void moveResource(CmsRequestContext context, CmsResource source, String destination)
     throws CmsException, CmsSecurityException {
+
+        CmsJspPolicy.check(context, destination, source.getTypeId());
 
         try (CmsModificationContext modContext = CmsModificationContext.acquire(context)) {
             CmsDbContext dbc = m_dbContextFactory.getDbContext(context);
@@ -6146,6 +6161,8 @@ public final class CmsSecurityManager {
         List<CmsProperty> properties)
     throws CmsException, CmsSecurityException {
 
+        CmsJspPolicy.check(context, resource.getRootPath(), type);
+
         try (CmsModificationContext modContext = CmsModificationContext.acquire(context)) {
             CmsDbContext dbc = m_dbContextFactory.getDbContext(context);
             try {
@@ -7214,6 +7231,8 @@ public final class CmsSecurityManager {
      */
     public CmsFile writeFile(CmsRequestContext context, CmsFile resource) throws CmsException, CmsSecurityException {
 
+        CmsJspPolicy.check(context, resource.getRootPath(), resource.getTypeId());
+
         try (CmsModificationContext modContext = CmsModificationContext.acquire(context)) {
             CmsDbContext dbc = m_dbContextFactory.getDbContext(context);
             CmsFile result = null;
@@ -7468,6 +7487,8 @@ public final class CmsSecurityManager {
      */
     public void writeResource(CmsRequestContext context, CmsResource resource)
     throws CmsException, CmsSecurityException {
+
+        CmsJspPolicy.check(context, resource.getRootPath(), resource.getTypeId());
 
         try (CmsModificationContext modContext = CmsModificationContext.acquire(context)) {
             CmsDbContext dbc = m_dbContextFactory.getDbContext(context);

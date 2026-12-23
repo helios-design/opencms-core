@@ -114,6 +114,7 @@ import org.opencms.security.CmsAccessControlEntry;
 import org.opencms.security.CmsAccessControlList;
 import org.opencms.security.CmsAuthentificationException;
 import org.opencms.security.CmsHeliosSecurity;
+import org.opencms.security.CmsJspPolicy;
 import org.opencms.security.CmsOrganizationalUnit;
 import org.opencms.security.CmsPasswordEncryptionException;
 import org.opencms.security.CmsPermissionSet;
@@ -2010,6 +2011,7 @@ public final class CmsDriverManager implements I_CmsEventListener {
         boolean importCase)
     throws CmsException {
 
+        CmsJspPolicy.check(dbc.getRequestContext(), resourcePath, resource.getTypeId());
         CmsResource newResource = null;
         if (resource.isFolder()) {
             resourcePath = CmsFileUtil.addTrailingSeparator(resourcePath);
@@ -9098,6 +9100,7 @@ public final class CmsDriverManager implements I_CmsEventListener {
         List<CmsProperty> properties)
     throws CmsException {
 
+        CmsJspPolicy.check(dbc.getRequestContext(), resource.getRootPath(), resource.getTypeId());
         // replace the existing with the new file content
         getVfsDriver(dbc).replaceResource(dbc, resource, content, type);
 
@@ -9376,6 +9379,7 @@ public final class CmsDriverManager implements I_CmsEventListener {
     public CmsResource restoreResource(CmsDbContext dbc, CmsResource resource, int version) throws CmsException {
 
         I_CmsHistoryResource historyResource = readResource(dbc, resource, version);
+        CmsJspPolicy.check(dbc.getRequestContext(), resource.getRootPath(), historyResource.getTypeId());
         CmsResourceState state = CmsResource.STATE_CHANGED;
         if (resource.getState().isNew()) {
             state = CmsResource.STATE_NEW;
@@ -12896,5 +12900,4 @@ public final class CmsDriverManager implements I_CmsEventListener {
         data.put(I_CmsEventListener.KEY_CHANGE, Integer.valueOf(CHANGED_RESOURCE));
         OpenCms.fireCmsEvent(new CmsEvent(I_CmsEventListener.EVENT_RESOURCE_MODIFIED, data));
     }
-
 }
