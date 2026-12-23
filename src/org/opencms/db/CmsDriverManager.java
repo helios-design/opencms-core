@@ -113,6 +113,7 @@ import org.opencms.report.I_CmsReport;
 import org.opencms.security.CmsAccessControlEntry;
 import org.opencms.security.CmsAccessControlList;
 import org.opencms.security.CmsAuthentificationException;
+import org.opencms.security.CmsHeliosPasswordHandler;
 import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsJspPolicy;
 import org.opencms.security.CmsOrganizationalUnit;
@@ -6024,7 +6025,7 @@ public final class CmsDriverManager implements I_CmsEventListener {
         CmsUser userCopy;
         try {
             // read the user from the driver to avoid the cache
-            newUser = getUserDriver(dbc).readUser(dbc, userName, password, remoteAddress);
+            newUser = readUserForLogin(dbc, userName, password, remoteAddress);
             userCopy = newUser.clone();
             userName = newUser.getName();
 
@@ -8824,7 +8825,7 @@ public final class CmsDriverManager implements I_CmsEventListener {
     public CmsUser readUser(CmsDbContext dbc, String username, String password) throws CmsException {
 
         // don't read user from cache here because password may have changed
-        CmsUser user = getUserDriver(dbc).readUser(dbc, username, password, null);
+        CmsUser user = readUserForLogin(dbc, username, password, null);
         m_monitor.cacheUser(user);
         return user;
     }
@@ -12357,6 +12358,25 @@ public final class CmsDriverManager implements I_CmsEventListener {
             dbc,
             resource.getResourceId(),
             ((I_CmsHistoryResource)resource).getPublishTag());
+    }
+
+    /** Apply the Helios strength policy before the driver verifies a login or shell credential.
+     * Keep old-password checks during password changes independent of the new-password policy.
+     */
+    private CmsUser readUserForLogin(CmsDbContext dbc, String username, String password, String remoteAddress)
+    throws CmsDataAccessException, CmsPasswordEncryptionException {
+
+        if (OpenCms.getPasswordHandler() instanceof CmsHeliosPasswordHandler helios
+            && !OpenCms.getDefaultUsers().isUserAdmin(username)
+            && (CmsHeliosSecurity.get().enforceWebUserLoginStrength() || !readUser(dbc, username).isWebuser())) {
+            try {
+                helios.validatePassword(password, username);
+            } catch (CmsSecurityException weak) {
+                // Use the wrong-password path so failure accounting and OU lookup stay consistent.
+                throw new CmsDbEntryNotFoundException(Messages.get().container(Messages.ERR_UNKNOWN_USER_1, username));
+            }
+        }
+        return getUserDriver(dbc).readUser(dbc, username, password, remoteAddress);
     }
 
     /**

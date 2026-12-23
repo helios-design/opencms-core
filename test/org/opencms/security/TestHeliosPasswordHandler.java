@@ -94,16 +94,6 @@ public class TestHeliosPasswordHandler {
     }
 
     @Test
-    void existingPasswordsStillWork() throws Exception {
-
-        CmsDefaultPasswordHandler old = new CmsDefaultPasswordHandler();
-        old.initConfiguration();
-        CmsHeliosPasswordHandler handler = new CmsHeliosPasswordHandler();
-        handler.initConfiguration();
-        assertTrue(handler.checkPassword("short", old.digest("short"), false));
-    }
-
-    @Test
     void localBlocklist(@TempDir Path temp) throws Exception {
 
         Path file = Files.writeString(temp.resolve("blocked"), DigestUtils.sha256Hex(VALID));
@@ -116,6 +106,16 @@ public class TestHeliosPasswordHandler {
         CmsHeliosPasswordHandler invalid = new CmsHeliosPasswordHandler();
         invalid.addConfigurationParameter("helios.blocklistFile", file.toString());
         assertThrows(IllegalArgumentException.class, invalid::initConfiguration);
+    }
+
+    @Test
+    void lowLevelVerificationStillSupportsLegacyHashes() throws Exception {
+
+        CmsDefaultPasswordHandler old = new CmsDefaultPasswordHandler();
+        old.initConfiguration();
+        CmsHeliosPasswordHandler handler = new CmsHeliosPasswordHandler();
+        handler.initConfiguration();
+        assertTrue(handler.checkPassword("short", old.digest("short"), false));
     }
 
     @Test

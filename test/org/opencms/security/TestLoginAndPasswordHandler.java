@@ -33,6 +33,7 @@ import org.opencms.db.CmsLoginMessage;
 import org.opencms.file.CmsObject;
 import org.opencms.file.CmsUser;
 import org.opencms.i18n.CmsEncoder;
+import org.opencms.main.CmsContextInfo;
 import org.opencms.main.CmsException;
 import org.opencms.main.OpenCms;
 import org.opencms.main.OpenCmsCore;
@@ -108,6 +109,104 @@ public class TestLoginAndPasswordHandler extends OpenCmsTestRunner {
             adminUserPassword.length(),
             newPasswordDigested.length(),
             "Password length for Admin user not equal to expected digested password length");
+    }
+
+    /** A correct but weak legacy password must fail without reaching the password verifier. */
+    @Test
+    @Order(11)
+    public void testHeliosLoginPolicyBeforeHashing() throws Exception {
+
+        CmsObject admin = getCmsObject();
+        String root = OpenCms.getDefaultUsers().getUserAdmin();
+        String name = "weakLegacyAdmin";
+        CmsOrganizationalUnit webOu = OpenCms.getOrgUnitManager().createOrganizationalUnit(
+            admin,
+            "/loginWeb",
+            "Web login policy test",
+            CmsOrganizationalUnit.FLAG_WEBUSERS,
+            null);
+        CmsUser web = admin.createUser(webOu.getName() + "visitor", "weak", "", new HashMap<>());
+        assertTrue(web.isWebuser());
+        String strong = "Cobalt hazel!7 voyage";
+        CmsUser legacy = admin.createUser(name, "weak", "", new HashMap<>());
+        OpenCms.getRoleManager().addUserToRole(admin, CmsRole.ROOT_ADMIN, name);
+        CmsContextInfo context = new CmsContextInfo(OpenCms.getDefaultUsers().getUserGuest());
+        context.setRemoteAddr("192.0.2.40");
+        CmsObject guest = OpenCms.initCmsObject(admin, context);
+        var checks = new java.util.concurrent.atomic.AtomicInteger();
+        CmsHeliosPasswordHandler handler = new CmsHeliosPasswordHandler() {
+
+            @Override
+            public boolean checkPassword(String plainPassword, String digestedPassword, boolean useFallback) {
+
+                checks.incrementAndGet();
+                return super.checkPassword(plainPassword, digestedPassword, useFallback);
+            }
+        };
+        handler.addConfigurationParameter("scrypt.settings", "1024,8,1");
+        handler.initConfiguration();
+        Method getInstance = OpenCmsCore.class.getDeclaredMethod("getInstance");
+        getInstance.setAccessible(true);
+        Object core = getInstance.invoke(null);
+        Field field = OpenCmsCore.class.getDeclaredField("m_passwordHandler");
+        field.setAccessible(true);
+        I_CmsPasswordHandler original = OpenCms.getPasswordHandler();
+        Field policy = CmsHeliosSecurity.class.getDeclaredField("current");
+        policy.setAccessible(true);
+        CmsHeliosSecurity originalPolicy = CmsHeliosSecurity.get();
+        try {
+            field.set(core, handler);
+            Assertions.assertFalse(originalPolicy.enforceWebUserLoginStrength());
+            guest.checkLoginUser(web.getName(), "weak");
+            CmsObject visitor = OpenCms.initCmsObject(admin, context);
+            assertEquals(web.getName(), visitor.loginUser(web.getName(), "weak"));
+            assertTrue(checks.get() > 0);
+            checks.set(0);
+            Assertions.assertThrows(CmsAuthentificationException.class, () -> guest.checkLoginUser(name, "weak"));
+            Assertions.assertThrows(
+                CmsAuthentificationException.class,
+                () -> guest.loginUser(name, "weak", "192.0.2.41"));
+            Assertions.assertThrows(CmsException.class, () -> guest.readUser(name, "weak"));
+            Assertions.assertThrows(
+                CmsAuthentificationException.class,
+                () -> guest.loginUser(name, "Cobalt hazel 7 voyage", "192.0.2.42"));
+            Assertions.assertThrows(
+                CmsAuthentificationException.class,
+                () -> guest.loginUser(name, "passwordpassword!", "192.0.2.43"));
+            for (int i = 1; i < OpenCms.getLoginManager().getMaxBadAttempts() - 1; i++) {
+                Assertions.assertThrows(
+                    CmsAuthentificationException.class,
+                    () -> guest.loginUser(name, "weak", "192.0.2.41"));
+            }
+            Assertions.assertThrows(CmsUserDisabledException.class, () -> guest.loginUser(name, "weak", "192.0.2.41"));
+            assertTrue(OpenCms.getLoginManager().isUserLocked(legacy));
+            assertEquals(0, checks.get());
+            OpenCms.getLoginManager().unlockUser(admin, legacy);
+            Assertions.assertThrows(
+                CmsAuthentificationException.class,
+                () -> guest.loginUser(root, "bad", "192.0.2.44"));
+            assertTrue(checks.get() > 0);
+            guest.checkLoginUser("/" + root, "admin");
+            CmsObject setup = OpenCms.initCmsObject(admin, context);
+            assertEquals(root, setup.loginUser(root, "admin"));
+            Assertions.assertThrows(CmsException.class, () -> admin.setPassword(root, "weak"));
+            admin.setPassword(name, strong);
+            CmsHeliosSecurity.configure(java.util.Map.of("enforce-web-user-login-strength", "true"), ".");
+            checks.set(0);
+            Assertions.assertThrows(
+                CmsAuthentificationException.class,
+                () -> guest.checkLoginUser(web.getName(), "weak"));
+            Assertions.assertThrows(CmsAuthentificationException.class, () -> guest.loginUser(web.getName(), "weak"));
+            assertEquals(0, checks.get());
+            admin.setPassword(web.getName(), strong);
+            assertEquals(web.getName(), OpenCms.initCmsObject(admin, context).loginUser(web.getName(), strong));
+            guest.checkLoginUser(name, strong);
+            assertEquals(name, guest.loginUser(name, strong));
+        } finally {
+            policy.set(null, originalPolicy);
+            field.set(core, original);
+            OpenCms.getLoginManager().unlockUser(admin, legacy);
+        }
     }
 
     /** Locked requests must skip password verification in both phases of a Workplace login. */

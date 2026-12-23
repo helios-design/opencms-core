@@ -37,6 +37,7 @@ public final class CmsHeliosSecurity {
 
     private static volatile CmsHeliosSecurity current = new CmsHeliosSecurity(Map.of(), Path.of("."));
 
+    private final boolean enforceWebUserLoginStrength;
     final boolean strict;
     final boolean email;
     final String recipient;
@@ -50,6 +51,7 @@ public final class CmsHeliosSecurity {
 
     CmsHeliosSecurity(Map<String, String> values, Path config) {
 
+        enforceWebUserLoginStrength = flag(values, "enforce-web-user-login-strength", false);
         strict = flag(values, "strict-workplace", true);
         email = flag(values, "email-alerts", true);
         recipient = values.getOrDefault("alert-recipient", "opsec@heliosdesign.co.za");
@@ -116,6 +118,12 @@ public final class CmsHeliosSecurity {
             throw new IllegalArgumentException("Invalid " + key);
         }
         return n;
+    }
+
+    /** Whether web users must meet the Workplace password policy when signing in. */
+    public boolean enforceWebUserLoginStrength() {
+
+        return enforceWebUserLoginStrength;
     }
 
     public CmsAuthenticationLimits limits() {

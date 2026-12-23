@@ -42,7 +42,7 @@ import org.apache.commons.codec.digest.DigestUtils;
 
 import com.nulabinc.zxcvbn.Zxcvbn;
 
-/** Helios policy for new passwords. Existing password verification and hashing are inherited. */
+/** Helios strength policy for password creation, changes and login attempts. */
 public class CmsHeliosPasswordHandler extends CmsDefaultPasswordHandler {
 
     private static final String ALPHABET = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -155,14 +155,14 @@ public class CmsHeliosPasswordHandler extends CmsDefaultPasswordHandler {
             throw new CmsSecurityException(
                 Messages.get().container(Messages.GUI_HELIOS_PASSWORD_HINT_3, m_minLength, m_maxLength, m_minSpecial));
         }
-        if ((username != null
+        if (username != null
             && (password.equalsIgnoreCase(username)
-                || password.equalsIgnoreCase(CmsOrganizationalUnit.getSimpleName(username))))
-            || (!m_blocked.isEmpty() && m_blocked.contains(DigestUtils.sha256Hex(password)))) {
+                || password.equalsIgnoreCase(CmsOrganizationalUnit.getSimpleName(username)))) {
             throw new CmsSecurityException(Messages.get().container(Messages.ERR_HELIOS_PASSWORD_WEAK_0));
         }
         int score = ESTIMATOR.measure(password).getScore();
-        if (score < m_minScore) {
+        // Only consult the optional digest blocklist after all strength checks pass.
+        if (score < m_minScore || (!m_blocked.isEmpty() && m_blocked.contains(DigestUtils.sha256Hex(password)))) {
             throw new CmsSecurityException(Messages.get().container(Messages.ERR_HELIOS_PASSWORD_WEAK_0));
         }
         return score;

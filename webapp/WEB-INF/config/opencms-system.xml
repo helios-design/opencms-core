@@ -58,6 +58,8 @@
             <tokenLifetime>30m</tokenLifetime>
         </loginmanager>
         <helios-security>
+            <!-- Workplace strength checks always apply at login except for the root Admin. -->
+            <setting name="enforce-web-user-login-strength">false</setting>
             <setting name="strict-workplace">true</setting>
             <!-- HTTP development override is startup-only. See HELIOS-SECURITY.md. -->
             <setting name="workplace-allowlist">false</setting>

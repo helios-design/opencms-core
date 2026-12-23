@@ -28,6 +28,16 @@ Settings below are children of `<helios-security>` in `WEB-INF/config/opencms-sy
 
 Limits, administrator IP comparisons and email throttling are in memory per JVM. Recovery consumption is synchronized within one JVM. For clusters, use shared rate limiting and coordinate recovery through one node or add transactional cross-node token consumption. Confirm session revocation with the deployed session store.
 
+## Password strength at sign-in
+
+With the default Helios handler, Workplace accounts must meet the configured password policy before OpenCms checks the stored hash. OpenCms uses the account’s web-user flag to determine which policy applies, regardless of the login page. Defaults require 15 to 128 characters, at least one punctuation mark or symbol and a zxcvbn score of at least 3. Length, symbol, username and strength failures skip hashing. If configured, the local blocklist uses SHA-256 to look up otherwise qualifying passwords. Blocklisted attempts skip scrypt too. Rejected logins follow normal failure accounting.
+
+Existing weak Workplace passwords stop working immediately. Arrange password resets for affected accounts before rollout.
+
+Web users can still sign in with existing passwords by default. To extend strength checks to them, set `<setting name="enforce-web-user-login-strength">true</setting>` under `<helios-security>` in `opencms-system.xml` and restart OpenCms. Omitting the setting is equivalent to `false`. This setting only affects login. Password creation and change rules remain unchanged. Before enabling it, ensure web users can reset their passwords through their site or an administrator.
+
+Only the configured root Admin identity skips the strength check at login, including after setup. Admin still needs valid credentials and any required second factor. Admin password changes must pass the policy. Change the initial Admin password immediately after setup.
+
 ## JSP and incident handling
 
 Only the configured built-in Admin identity may create or change JSP resources, including through module installation. A second account with the root administrator role is still denied. Standard module manifests are inspected before replacement. VFS checks also cover copies, imports, type changes, writes and restores. Custom module repository callers must pass the initiating CmsObject to importModule. Review service accounts and automated deployments. This control does not validate Java code in installed modules.
