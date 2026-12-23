@@ -354,10 +354,7 @@ public class CmsSessionManager {
     public void killSession(CmsObject cms, CmsUser user) throws CmsException {
 
         OpenCms.getRoleManager().checkRole(cms, CmsRole.ACCOUNT_MANAGER);
-        List<CmsSessionInfo> infos = getSessionInfos(user.getId());
-        for (CmsSessionInfo info : infos) {
-            m_sessionStorageProvider.remove(info.getSessionId());
-        }
+        revokeSessions(user);
     }
 
     /**
@@ -373,6 +370,15 @@ public class CmsSessionManager {
         OpenCms.getRoleManager().checkRole(cms, CmsRole.ACCOUNT_MANAGER);
         m_sessionStorageProvider.remove(sessionid);
 
+    }
+
+    /** Revoke cached authentication after a credential or privilege change. */
+    public void revokeSessions(CmsUser user) {
+
+        List<CmsSessionInfo> infos = getSessionInfos(user.getId());
+        for (CmsSessionInfo info : infos) {
+            m_sessionStorageProvider.remove(info.getSessionId());
+        }
     }
 
     /**
@@ -737,7 +743,7 @@ public class CmsSessionManager {
             } else {
                 HttpSession session = req.getSession(false);
                 // only create session info if a session is already available
-                if (session != null) {
+                if (session != null && session.getAttribute(CmsSessionInfo.ATTRIBUTE_SESSION_ID) == null) {
                     // create a new session info for the user
                     sessionInfo = new CmsSessionInfo(
                         cms.getRequestContext(),
@@ -792,7 +798,7 @@ public class CmsSessionManager {
                 // update the users session information
                 sessionInfo.update(cms.getRequestContext());
                 addSessionInfo(sessionInfo);
-            } else {
+            } else if (session.getAttribute(CmsSessionInfo.ATTRIBUTE_SESSION_ID) == null) {
                 sessionInfo = new CmsSessionInfo(
                     cms.getRequestContext(),
                     new CmsUUID(),

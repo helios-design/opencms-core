@@ -87,6 +87,7 @@ import org.opencms.report.I_CmsReport;
 import org.opencms.security.CmsAccessControlEntry;
 import org.opencms.security.CmsAccessControlList;
 import org.opencms.security.CmsDefaultPermissionHandler;
+import org.opencms.security.CmsHeliosSecurityFilter;
 import org.opencms.security.CmsOrganizationalUnit;
 import org.opencms.security.CmsPermissionSet;
 import org.opencms.security.CmsPermissionSetCustom;
@@ -335,6 +336,8 @@ public final class CmsSecurityManager {
      */
     public void addUserToGroup(CmsRequestContext context, String username, String groupname, boolean readRoles)
     throws CmsException {
+
+        CmsHeliosSecurityFilter.requireRecentLogin();
 
         CmsDbContext dbc = m_dbContextFactory.getDbContext(context);
         try {
@@ -1853,6 +1856,8 @@ public final class CmsSecurityManager {
      * @throws CmsException if operation was not successful
      */
     public void deleteUser(CmsRequestContext context, CmsUUID userId, CmsUUID replacementId) throws CmsException {
+
+        CmsHeliosSecurityFilter.requireRecentLogin();
 
         CmsUser user = readUser(context, userId);
         CmsUser replacementUser = null;
@@ -6092,6 +6097,8 @@ public final class CmsSecurityManager {
     public void removeUserFromGroup(CmsRequestContext context, String username, String groupname, boolean readRoles)
     throws CmsException, CmsRoleViolationException {
 
+        CmsHeliosSecurityFilter.requireRecentLogin();
+
         CmsDbContext dbc = m_dbContextFactory.getDbContext(context);
         try {
             CmsRole role = CmsRole.ACCOUNT_MANAGER.forOrgUnit(getParentOrganizationalUnit(groupname));
@@ -6536,6 +6543,8 @@ public final class CmsSecurityManager {
      */
     public void setPassword(CmsRequestContext context, String username, String newPassword)
     throws CmsException, CmsRoleViolationException {
+
+        CmsHeliosSecurityFilter.requireRecentLogin();
 
         CmsDbContext dbc = m_dbContextFactory.getDbContext(context);
         try {

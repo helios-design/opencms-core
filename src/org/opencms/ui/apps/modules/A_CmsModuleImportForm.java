@@ -117,6 +117,7 @@ public abstract class A_CmsModuleImportForm extends CssLayout {
                     start.setVisible(false);
                     report.setVisible(true);
                     getOkButton().setVisible(false);
+                    org.opencms.security.CmsHeliosSecurityFilter.requireRecentLogin();
                     CmsObject importCms = OpenCms.initCmsObject(A_CmsUI.getCmsObject());
                     importCms.getRequestContext().setSiteRoot((String)(getSiteSelector().getValue()));
                     CmsModuleImportThread thread = new CmsModuleImportThread(

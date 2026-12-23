@@ -121,6 +121,7 @@ import org.opencms.security.CmsPermissionSetCustom;
 import org.opencms.security.CmsPrincipal;
 import org.opencms.security.CmsRole;
 import org.opencms.security.CmsSecurityException;
+import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.security.I_CmsPermissionHandler;
 import org.opencms.security.I_CmsPermissionHandler.LockCheck;
 import org.opencms.security.I_CmsPrincipal;
@@ -9009,6 +9010,8 @@ public final class CmsDriverManager implements I_CmsEventListener {
         }
         if (!skipRemove) {
             getUserDriver(dbc).deleteUserInGroup(dbc, user.getId(), group.getId());
+            OpenCms.getSessionManager().revokeSessions(user);
+            CmsSecurityIncidentLog.report("membership_revoked", dbc.getRequestContext(), username + " / " + groupname);
         }
 
         // flush relevant caches

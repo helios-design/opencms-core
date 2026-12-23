@@ -1459,6 +1459,10 @@ public final class OpenCmsCore {
         }
         // initialize user from request
         CmsUser user = m_securityManager.readUser(null, sessionInfo.getUserId());
+        if (!user.isEnabled()) {
+            m_sessionManager.revokeSessions(user);
+            return null;
+        }
 
         if (LOG.isDebugEnabled()) {
             LOG.debug(p + "Initializing cms object with user \"" + user.getName() + "\".");
