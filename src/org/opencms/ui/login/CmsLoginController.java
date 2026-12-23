@@ -43,6 +43,7 @@ import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsCustomLoginException;
+import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsLoginAudit;
 import org.opencms.security.CmsRole;
 import org.opencms.security.CmsUserLog;
@@ -622,8 +623,15 @@ public class CmsLoginController {
 
         try {
             try {
+                CmsHeliosSecurity.get().limits().check(realUser, ip);
+            } catch (CmsException failure) {
+                CmsLoginAudit.WORKPLACE.result(realUser, ip, failure);
+                throw failure;
+            }
+            try {
                 userObj = currentCms.readUser(realUser);
             } catch (CmsException e) {
+                CmsHeliosSecurity.get().limits().failure(realUser, ip);
                 CmsLoginAudit.WORKPLACE.result(realUser, ip, e);
                 LOG.warn(e.getLocalizedMessage(), e);
                 CmsMessageContainer message = org.opencms.workplace.Messages.get().container(

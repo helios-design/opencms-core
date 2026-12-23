@@ -36,6 +36,7 @@ import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsAuthentificationException;
+import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsLoginAudit;
 import org.opencms.security.CmsUserLog;
 import org.opencms.security.twofactor.CmsSecondFactorInfo;
@@ -294,13 +295,21 @@ public class CmsJspLoginBean extends CmsJspActionElement {
         try {
 
             // login the user and create a new session
-            CmsUser user = getCmsObject().readUser(userName);
+            String ip = getRequest().getRemoteAddr();
+            CmsHeliosSecurity.get().limits().check(userName, ip);
+            CmsUser user;
+            try {
+                user = getCmsObject().readUser(userName);
+            } catch (CmsException e) {
+                CmsHeliosSecurity.get().limits().failure(userName, ip);
+                throw e;
+            }
             OpenCms.getSessionManager().checkCreateSessionForUser(user);
             CmsSecondFactorInfo secondFactorInfo = null;
             if (m_verificationCode != null) {
                 secondFactorInfo = new CmsSecondFactorInfo(m_verificationCode);
             }
-            getCmsObject().loginUser(userName, password, secondFactorInfo, getRequestContext().getRemoteAddress());
+            getCmsObject().loginUser(userName, password, secondFactorInfo, ip);
 
             // make sure we have a new session after login for security reasons
             session = getRequest().getSession(false);

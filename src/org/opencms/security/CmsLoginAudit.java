@@ -69,6 +69,9 @@ public enum CmsLoginAudit {
     static String reason(CmsException failure) {
 
         String key = failure.getMessageContainer() == null ? null : failure.getMessageContainer().getKey();
+        if (Messages.ERR_AUTH_BUSY_0.equals(key)) {
+            return "rate_limited";
+        }
         if (Messages.ERR_LOGIN_FAILED_TEMP_DISABLED_4.equals(key)) {
             return "locked";
         }

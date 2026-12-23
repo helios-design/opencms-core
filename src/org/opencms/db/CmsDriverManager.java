@@ -113,6 +113,7 @@ import org.opencms.report.I_CmsReport;
 import org.opencms.security.CmsAccessControlEntry;
 import org.opencms.security.CmsAccessControlList;
 import org.opencms.security.CmsAuthentificationException;
+import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsOrganizationalUnit;
 import org.opencms.security.CmsPasswordEncryptionException;
 import org.opencms.security.CmsPermissionSet;
@@ -5994,6 +5995,7 @@ public final class CmsDriverManager implements I_CmsEventListener {
             throw new CmsDbEntryNotFoundException(Messages.get().container(Messages.ERR_UNKNOWN_USER_1, userName));
         }
         if (dbc.currentUser().isGuestUser()) {
+            CmsHeliosSecurity.get().limits().check(userName, remoteAddress);
             // The user driver verifies the password during readUser. Skip that work for locked user/IP pairs.
             OpenCms.getLoginManager().checkInvalidLogins(userName, remoteAddress);
         }
@@ -6039,6 +6041,9 @@ public final class CmsDriverManager implements I_CmsEventListener {
                         String uName = CmsOrganizationalUnit.getSimpleName(userName);
                         return loginUser(dbc, parentOu + uName, password, secondFactorInfo, remoteAddress, mode);
                     }
+                }
+                if (dbc.currentUser().isGuestUser()) {
+                    CmsHeliosSecurity.get().limits().failure(userName, remoteAddress);
                 }
                 throw new CmsAuthentificationException(
                     org.opencms.security.Messages.get().container(
