@@ -228,42 +228,19 @@ public class TestCmsStringTemplateResolver extends OpenCmsTestRunner {
         assertEquals(
             "This is article number 4",
             CmsStringTemplateRenderer.renderTemplate(cms, "%content.value.Title%", article, null));
-        assertEquals(
-            "7/18/17 8:40 AM",
-            CmsStringTemplateRenderer.renderTemplate(
-                cms,
-                "%content.value.Release.toDate; format=\"M/d/yy h:mm a\"%",
-                article,
-                null));
-        assertEquals(
-            "July 18, 2017 8:40:00 AM CEST",
-            CmsStringTemplateRenderer.renderTemplate(
-                cms,
-                "%content.value.Release.toDate; format=\"MMMMM d, yyyy h:mm:ss a z\"%",
-                article,
-                null));
-
-        assertEquals(
-            "8:40 AM",
-            CmsStringTemplateRenderer.renderTemplate(
-                cms,
-                "%content.value.Release.toDate; format=\"h:mm a\"%",
-                article,
-                null));
-        assertEquals(
-            "7/18/17",
-            CmsStringTemplateRenderer.renderTemplate(
-                cms,
-                "%content.value.Release.toDate; format=\"M/d/yy\"%",
-                article,
-                null));
-        assertEquals(
-            "18/07/2017",
-            CmsStringTemplateRenderer.renderTemplate(
-                cms,
-                "%content.value.Release.toDate; format=\"dd/MM/yyyy\"%",
-                article,
-                null));
+        // Use the release instant from article_0004.html in the renderer's local time zone.
+        Date release = new Date(1500360000000L);
+        Locale locale = cms.getRequestContext().getLocale();
+        String[] patterns = {"M/d/yy h:mm a", "MMMMM d, yyyy h:mm:ss a z", "h:mm a", "M/d/yy", "dd/MM/yyyy"};
+        for (String pattern : patterns) {
+            assertEquals(
+                new SimpleDateFormat(pattern, locale).format(release),
+                CmsStringTemplateRenderer.renderTemplate(
+                    cms,
+                    "%content.value.Release.toDate; format=\"" + pattern + "\"%",
+                    article,
+                    null));
+        }
     }
 
     /**
@@ -325,6 +302,7 @@ public class TestCmsStringTemplateResolver extends OpenCmsTestRunner {
                     CmsStringTemplateRenderer.KEY_FUNCTIONS,
                     CmsCollectionsGenericWrapper.createLazyMap(new CmsObjectFunctionTransformer(cms)))));
         long rt = cms.getRequestContext().getRequestTime();
+        Locale locale = cms.getRequestContext().getLocale();
         assertEquals(
             String.valueOf(rt),
             CmsStringTemplateRenderer.renderTemplate(
@@ -335,7 +313,7 @@ public class TestCmsStringTemplateResolver extends OpenCmsTestRunner {
                     CmsStringTemplateRenderer.KEY_FUNCTIONS,
                     CmsCollectionsGenericWrapper.createLazyMap(new CmsObjectFunctionTransformer(cms)))));
         assertEquals(
-            DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.LONG).format(new Date(rt)),
+            DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.LONG, locale).format(new Date(rt)),
             CmsStringTemplateRenderer.renderTemplate(
                 cms,
                 "%fn.(content.vfs.context.requestTime).toDate; format=\"long\"%",
@@ -344,7 +322,7 @@ public class TestCmsStringTemplateResolver extends OpenCmsTestRunner {
                     CmsStringTemplateRenderer.KEY_FUNCTIONS,
                     CmsCollectionsGenericWrapper.createLazyMap(new CmsObjectFunctionTransformer(cms)))));
         assertEquals(
-            (new SimpleDateFormat("dd.MM.yyyy")).format(new Date(rt)),
+            new SimpleDateFormat("dd.MM.yyyy", locale).format(new Date(rt)),
             CmsStringTemplateRenderer.renderTemplate(
                 cms,
                 "%fn.(content.vfs.context.requestTime).toDate; format=\"dd.MM.yyyy\"%",

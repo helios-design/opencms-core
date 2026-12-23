@@ -3567,6 +3567,12 @@ public final class Messages extends A_CmsMessageBundle {
     public static final String GUI_USERMANAGEMENT_USER_SEND_PASSWORD_MAIL_HELP_0 = "GUI_USERMANAGEMENT_USER_SEND_PASSWORD_MAIL_HELP_0";
 
     /** Message constant for key in the resource bundle. */
+    public static final String GUI_USERMANAGEMENT_USER_SERVICE_ACCOUNT_0 = "GUI_USERMANAGEMENT_USER_SERVICE_ACCOUNT_0";
+
+    /** Message constant for key in the resource bundle. */
+    public static final String GUI_USERMANAGEMENT_USER_SERVICE_ACCOUNT_HELP_0 = "GUI_USERMANAGEMENT_USER_SERVICE_ACCOUNT_HELP_0";
+
+    /** Message constant for key in the resource bundle. */
     public static final String GUI_USERMANAGEMENT_USER_SETTINGS_0 = "GUI_USERMANAGEMENT_USER_SETTINGS_0";
 
     /** Message constant for key in the resource bundle. */
