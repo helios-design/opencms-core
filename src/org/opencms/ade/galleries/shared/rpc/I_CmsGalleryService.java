@@ -31,6 +31,7 @@ import org.opencms.ade.galleries.shared.CmsGalleryActionInfo;
 import org.opencms.ade.galleries.shared.CmsGalleryConfiguration;
 import org.opencms.ade.galleries.shared.CmsGalleryDataBean;
 import org.opencms.ade.galleries.shared.CmsGalleryFolderBean;
+import org.opencms.ade.galleries.shared.CmsGalleryQuotaInfo;
 import org.opencms.ade.galleries.shared.CmsGallerySearchBean;
 import org.opencms.ade.galleries.shared.CmsResultItemBean;
 import org.opencms.ade.galleries.shared.CmsSitemapEntryBean;
@@ -41,6 +42,7 @@ import org.opencms.gwt.shared.CmsQuotaStatus.State;
 import org.opencms.util.CmsUUID;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.google.gwt.user.client.rpc.RemoteService;
@@ -108,12 +110,14 @@ public interface I_CmsGalleryService extends RemoteService {
      *
      * @param path the resource path
      * @param locale the content locale
+     * @param optionalParameters optional parameters, or null if none are supplied
      *
      * @return the resource info
      *
      * @throws CmsRpcException if something goes wrong
      */
-    CmsResultItemBean getInfoForResource(String path, String locale) throws CmsRpcException;
+    CmsResultItemBean getInfoForResource(String path, String locale, Map<String, String> optionalParameters)
+    throws CmsRpcException;
 
     /**
      * Returns the initial data for the given gallery mode.<p>
@@ -125,6 +129,14 @@ public interface I_CmsGalleryService extends RemoteService {
      * @throws CmsRpcException if something goes wrong
      */
     CmsGalleryDataBean getInitialSettings(CmsGalleryConfiguration conf) throws CmsRpcException;
+
+    /**
+     * Gets the named warning for the galleries tab, independently of session acknowledgement.<p>
+     *
+     * @param referenceRootPath the context resource's VFS root path
+     * @return the named warning, or null for a healthy, unlimited or unavailable budget
+     */
+    CmsGalleryQuotaInfo getQuotaInfo(String referenceRootPath);
 
     /**
      * Gets the budget warning not yet acknowledged in this session.<p>

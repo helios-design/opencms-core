@@ -59,6 +59,7 @@ import org.opencms.gwt.client.ui.input.upload.CmsFileInfo;
 import org.opencms.gwt.client.ui.input.upload.CmsUploadButton;
 import org.opencms.gwt.client.util.CmsDomUtil;
 import org.opencms.gwt.client.util.CmsEmbeddedDialogHandler;
+import org.opencms.gwt.shared.CmsGwtConstants;
 import org.opencms.util.CmsStringUtil;
 import org.opencms.util.CmsUUID;
 
@@ -217,8 +218,14 @@ implements I_CmsFormWidget, I_CmsHasInit, HasValueChangeHandlers<String>, HasRes
     /** The info timer instance. */
     private Timer m_infoTimer;
 
+    /** Cache-busting timestamp for explicitly reloaded preview images. */
+    private long m_previewReloadTime;
+
     /** The previous field value. */
     private String m_previousValue;
+
+    /** Sequence number used to ignore superseded resource information responses. */
+    private int m_resourceInfoRequest;
 
     /** The upload action. */
     private String m_uploadAction;
@@ -393,6 +400,15 @@ implements I_CmsFormWidget, I_CmsHasInit, HasValueChangeHandlers<String>, HasRes
     public boolean isEnabled() {
 
         return m_textbox.isEnabled();
+    }
+
+    /**
+     * Reloads the preview image and resource information without changing the field value.<p>
+     */
+    public void reloadPreviewImage() {
+
+        m_previewReloadTime = Math.max(System.currentTimeMillis(), m_previewReloadTime + 1);
+        updateResourceInfo(getFormValueAsString());
     }
 
     /**
@@ -618,6 +634,12 @@ implements I_CmsFormWidget, I_CmsHasInit, HasValueChangeHandlers<String>, HasRes
             normalRes = imagePath + "?" + restricted.convertToScalingParam(false);
             highRes = imagePath + "?" + restricted.convertToScalingParam(true);
         }
+        if (m_previewReloadTime != 0) {
+            normalRes += "&time=" + m_previewReloadTime;
+            if (highRes != null) {
+                highRes += "&time=" + m_previewReloadTime;
+            }
+        }
         Element image = DOM.createImg();
         image.setAttribute("src", normalRes);
         {
@@ -741,6 +763,7 @@ implements I_CmsFormWidget, I_CmsHasInit, HasValueChangeHandlers<String>, HasRes
      */
     void displayResourceInfo(CmsResultItemBean info) {
 
+        m_resourceInfoPanel.clear();
         if (m_hasImage) {
             setImagePreview(info.getPath(), info.getViewLink());
             m_resourceInfoPanel.add(new CmsImageInfo(info, info.getDimension()));
@@ -853,6 +876,7 @@ implements I_CmsFormWidget, I_CmsHasInit, HasValueChangeHandlers<String>, HasRes
      */
     void updateResourceInfo(final String path) {
 
+        final int request = ++m_resourceInfoRequest;
         m_resourceInfoPanel.clear();
         if (CmsStringUtil.isEmptyOrWhitespaceOnly(path)) {
             m_resourceInfoPanel.setVisible(false);
@@ -870,13 +894,24 @@ implements I_CmsFormWidget, I_CmsHasInit, HasValueChangeHandlers<String>, HasRes
                 @Override
                 public void execute() {
 
-                    getGalleryService().getInfoForResource(path, m_configuration.getLocale(), this);
+                    Map<String, String> optionalParameters = new HashMap<String, String>();
+                    String referencePath = m_configuration.getReferencePath();
+                    if (CmsStringUtil.isNotEmptyOrWhitespaceOnly(referencePath)) {
+                        optionalParameters.put(CmsGwtConstants.KEY_RESOURCE_INFO_REFERENCE_PATH, referencePath);
+                    }
+                    String resourceInfoConfig = m_configuration.getResourceInfoConfig();
+                    if (resourceInfoConfig != null) {
+                        optionalParameters.put(CmsGwtConstants.KEY_RESOURCE_INFO_CONFIG, resourceInfoConfig);
+                    }
+                    getGalleryService().getInfoForResource(path, m_configuration.getLocale(), optionalParameters, this);
                 }
 
                 @Override
                 protected void onResponse(CmsResultItemBean result) {
 
-                    displayResourceInfo(result);
+                    if (request == m_resourceInfoRequest) {
+                        displayResourceInfo(result);
+                    }
                 }
             };
             action.execute();
@@ -892,6 +927,12 @@ implements I_CmsFormWidget, I_CmsHasInit, HasValueChangeHandlers<String>, HasRes
     private CmsGalleryPopup createPopup() {
 
         I_CmsGalleryWidgetHandler handler = new I_CmsGalleryWidgetHandler() {
+
+            @Override
+            public void reloadPreviewImage() {
+
+                CmsGalleryField.this.reloadPreviewImage();
+            }
 
             @Override
             public void setWidgetValue(

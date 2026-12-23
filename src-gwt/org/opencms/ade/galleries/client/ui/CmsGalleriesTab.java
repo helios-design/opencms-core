@@ -65,6 +65,7 @@ import java.util.Map;
 import com.google.common.collect.Lists;
 import com.google.gwt.core.client.Scheduler;
 import com.google.gwt.core.client.Scheduler.RepeatingCommand;
+import com.google.gwt.dom.client.Style.Unit;
 import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.user.client.Timer;
@@ -336,6 +337,7 @@ public class CmsGalleriesTab extends A_CmsListTab {
         m_tabHandler = tabHandler;
         m_galleries = new HashMap<String, CmsGalleryFolderBean>();
         init();
+        initQuotaWarning();
     }
 
     /**
@@ -417,6 +419,15 @@ public class CmsGalleriesTab extends A_CmsListTab {
     }
 
     /**
+     * @see org.opencms.ade.galleries.client.ui.A_CmsListTab#getRequiredHeight()
+     */
+    @Override
+    public int getRequiredHeight() {
+
+        return super.getRequiredHeight() + m_additionalWidgets.getOffsetHeight();
+    }
+
+    /**
      * Returns the value of the "loading" flag, which indicates whether new elements are currently being added into the galleries tab.<p>
      *
      * @return the "loading" flag
@@ -425,6 +436,22 @@ public class CmsGalleriesTab extends A_CmsListTab {
 
         return m_loading;
 
+    }
+
+    /**
+     * @see org.opencms.ade.galleries.client.ui.A_CmsListTab#onResize()
+     */
+    @Override
+    public void onResize() {
+
+        if (getQuotaWarningHeight() > 0) {
+            // Reserve the warning's actual height, including wrapped text.
+            int listTop = m_quotaPanel.getElement().getOffsetTop() + getQuotaWarningHeight();
+            m_list.getElement().getStyle().setTop(listTop, Unit.PX);
+        } else {
+            m_list.getElement().getStyle().clearTop();
+        }
+        super.onResize();
     }
 
     /**

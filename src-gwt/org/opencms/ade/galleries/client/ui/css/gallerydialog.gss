@@ -31,6 +31,7 @@ div.parentPanel div.criteriaList {
 	background-color: value("constants.css.backgroundColorDialog");
 	bottom: 6px;
     left: 6px;
+    margin-right: 0;
     padding: 0 2px;
     position: absolute;
     right: 6px;
@@ -233,4 +234,16 @@ div.quickFilterBox {
     padding: 20px;
     max-height: calc(100vh - 180px);
     overflow: auto;
+}
+
+.quotaSummary {
+    overflow: hidden;
+}
+
+.quotaSummary > div {
+    margin-bottom: 5px;
+}
+
+.quotaSummaryOptions .selectboxWidth {
+    vertical-align: top;
 }

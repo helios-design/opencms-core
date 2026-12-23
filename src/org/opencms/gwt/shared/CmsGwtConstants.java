@@ -175,6 +175,9 @@ public final class CmsGwtConstants {
     /** The CSS class name for elements which mark elements to be skipped during direct edit. */
     public static final String CLASS_EDITABLE_SKIP = CLASS_EDITABLE + "-skip";
 
+    /** CSS class for elements inside Vaadin notifications whose links should be clickable. */
+    public static final String CLASS_NOTIFICATION_CLICKABLE_LINKS = "oc-notification-clickable-links";
+
     /** Class for dnd placeholders which are too big. */
     public static final String CLASS_PLACEHOLDER_TOO_BIG = "oc-placeholder-too-big";
 
@@ -321,6 +324,12 @@ public final class CmsGwtConstants {
     public static final String WIDGET_LINKGALLERY = "ade.linkgallery";
 
     public static final String AUGMENTATION_TRANSLATION = "translation";
+
+    /** Configuration key for the site-relative path of the resource being edited. */
+    public static final String KEY_RESOURCE_INFO_REFERENCE_PATH = "referencePath";
+
+    /** Configuration key for the resource info configuration. */
+    public static final String KEY_RESOURCE_INFO_CONFIG = "resourceInfo";
 
     /**
      * Hide constructor.<p>

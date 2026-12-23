@@ -31,6 +31,7 @@ import org.opencms.ade.galleries.shared.CmsGalleryActionInfo;
 import org.opencms.ade.galleries.shared.CmsGalleryConfiguration;
 import org.opencms.ade.galleries.shared.CmsGalleryDataBean;
 import org.opencms.ade.galleries.shared.CmsGalleryFolderBean;
+import org.opencms.ade.galleries.shared.CmsGalleryQuotaInfo;
 import org.opencms.ade.galleries.shared.CmsGallerySearchBean;
 import org.opencms.ade.galleries.shared.CmsResultItemBean;
 import org.opencms.ade.galleries.shared.CmsSitemapEntryBean;
@@ -40,6 +41,7 @@ import org.opencms.gwt.shared.CmsQuotaStatus.State;
 import org.opencms.util.CmsUUID;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.google.gwt.user.client.rpc.AsyncCallback;
@@ -100,9 +102,14 @@ public interface I_CmsGalleryServiceAsync {
      *
      * @param path the resource path
      * @param locale the content locale
+     * @param optionalParameters optional parameters, or null if none are supplied
      * @param callback the callback
      */
-    void getInfoForResource(String path, String locale, AsyncCallback<CmsResultItemBean> callback);
+    void getInfoForResource(
+        String path,
+        String locale,
+        Map<String, String> optionalParameters,
+        AsyncCallback<CmsResultItemBean> callback);
 
     /**
      * Returns the initial data for the given gallery mode.<p>
@@ -111,6 +118,14 @@ public interface I_CmsGalleryServiceAsync {
      * @param callback the callback
      */
     void getInitialSettings(CmsGalleryConfiguration conf, AsyncCallback<CmsGalleryDataBean> callback);
+
+    /**
+     * Gets the named warning for the galleries tab, independently of session acknowledgement.<p>
+     *
+     * @param referenceRootPath the context resource's VFS root path
+     * @param callback the callback receiving the warning or null
+     */
+    void getQuotaInfo(String referenceRootPath, AsyncCallback<CmsGalleryQuotaInfo> callback);
 
     /**
      * Gets the budget warning not yet acknowledged in this session.<p>

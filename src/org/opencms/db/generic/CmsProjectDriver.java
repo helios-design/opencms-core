@@ -759,9 +759,9 @@ public class CmsProjectDriver implements I_CmsDriver, I_CmsProjectDriver {
         String usersGroup = OpenCms.getDefaultUsers().getGroupUsers();
         CmsGroup users = m_driverManager.readGroup(dbc, usersGroup);
 
-        /////////////////////////////////////////////////////////////////////////////////////
+        // ----------------------------------------------------------------------------------
         // online project stuff
-        /////////////////////////////////////////////////////////////////////////////////////
+        // ----------------------------------------------------------------------------------
 
         // create the online project
         CmsProject onlineProject = createProject(
@@ -819,9 +819,9 @@ public class CmsProjectDriver implements I_CmsDriver, I_CmsProjectDriver {
 
         m_driverManager.getVfsDriver(dbc).createResource(dbc, onlineProject.getUuid(), systemFolder, null);
 
-        /////////////////////////////////////////////////////////////////////////////////////
+        // ----------------------------------------------------------------------------------
         // setup project stuff
-        /////////////////////////////////////////////////////////////////////////////////////
+        // ----------------------------------------------------------------------------------
 
         // important: must access through driver manager to ensure proper cascading
         CmsProject setupProject = m_driverManager.getProjectDriver(dbc).createProject(
@@ -1703,7 +1703,7 @@ public class CmsProjectDriver implements I_CmsDriver, I_CmsProjectDriver {
 
         try {
 
-            /////////////////////////////////////////////////////////////////////////////////
+            // ------------------------------------------------------------------------------
             // write the historical project entry
 
             if (OpenCms.getSystemInfo().isHistoryEnabled()) {
@@ -1721,7 +1721,7 @@ public class CmsProjectDriver implements I_CmsDriver, I_CmsProjectDriver {
                 }
             }
 
-            ////////////////////////////////////////////////////////////////////////////////
+            // -----------------------------------------------------------------------------
             // publish new/changed folders
 
             if (LOG.isDebugEnabled()) {
@@ -1826,7 +1826,7 @@ public class CmsProjectDriver implements I_CmsDriver, I_CmsProjectDriver {
                     I_CmsReport.FORMAT_HEADLINE);
             }
 
-            ////////////////////////////////////////////////////////////////////////////////
+            // -----------------------------------------------------------------------------
             // publish changed/new/deleted files
 
             publishedFileCount = 0;
@@ -1905,7 +1905,7 @@ public class CmsProjectDriver implements I_CmsDriver, I_CmsProjectDriver {
                 report.println(Messages.get().container(Messages.RPT_PUBLISH_FILES_END_0), I_CmsReport.FORMAT_HEADLINE);
             }
 
-            /////////////////////////////////////////////////////////////////////////////////
+            // ------------------------------------------------------------------------------
 
             // publish deleted folders
             List<CmsResource> deletedFolders = publishList.getDeletedFolderList();
@@ -2348,10 +2348,17 @@ public class CmsProjectDriver implements I_CmsDriver, I_CmsProjectDriver {
     }
 
     /**
-     * Returns the projects of a given resource.<p>
+     * Returns all projects which explicitly contain the given resource root path.<p>
+     *
+     * This lookup is not recursive. Move and delete operations traverse descendants in
+     * {@code CmsSecurityManager}, calling the drivers separately for each resource.
+     * During publishing, deleted folders are processed individually from the publish list.
+     * Project path maintenance therefore looks up the exact entry for the current resource;
+     * including descendant entries here would incorrectly expand child-only project scopes on a move.<p>
      *
      * @param dbc the database context
-     * @param rootPath the resource root path
+     * @param rootPath the canonical resource root path from {@link CmsResource#getRootPath()},
+     *     including the trailing slash for folders; this method does not normalize paths
      *
      * @return the projects of the resource, as a list of projects
      *
@@ -2368,13 +2375,13 @@ public class CmsProjectDriver implements I_CmsDriver, I_CmsProjectDriver {
             conn = m_sqlManager.getConnection(dbc);
             stmt = m_sqlManager.getPreparedStatement(conn, "C_PROJECTS_READ_BYRESOURCE_1");
 
-            stmt.setString(1, rootPath + "%");
+            stmt.setString(1, rootPath);
             res = stmt.executeQuery();
 
-            if (res.next()) {
-                projects.add(internalCreateProject(res));
-                while (res.next()) {
-                    // do nothing only move through all rows because of mssql odbc driver
+            while (res.next()) {
+                // Preserve case-sensitive VFS path semantics even with a case-insensitive database collation.
+                if (rootPath.equals(res.getString("RESOURCE_PATH"))) {
+                    projects.add(internalCreateProject(res));
                 }
             }
         } catch (SQLException e) {

@@ -36,9 +36,11 @@ import org.opencms.ade.galleries.shared.CmsGalleryConfiguration;
 import org.opencms.ade.galleries.shared.CmsGalleryDataBean;
 import org.opencms.ade.galleries.shared.CmsGalleryFolderBean;
 import org.opencms.ade.galleries.shared.CmsGalleryGroup;
+import org.opencms.ade.galleries.shared.CmsGalleryQuotaInfo;
 import org.opencms.ade.galleries.shared.CmsGallerySearchBean;
 import org.opencms.ade.galleries.shared.CmsGallerySearchScope;
 import org.opencms.ade.galleries.shared.CmsGalleryTabConfiguration;
+import org.opencms.ade.galleries.shared.CmsImageInfoItemBean;
 import org.opencms.ade.galleries.shared.CmsResourceTypeBean;
 import org.opencms.ade.galleries.shared.CmsResourceTypeBean.TypeVisibility;
 import org.opencms.ade.galleries.shared.CmsResultItemBean;
@@ -52,6 +54,7 @@ import org.opencms.ade.galleries.shared.rpc.I_CmsGalleryService;
 import org.opencms.file.CmsObject;
 import org.opencms.file.CmsProperty;
 import org.opencms.file.CmsPropertyDefinition;
+import org.opencms.file.CmsRequestContext;
 import org.opencms.file.CmsResource;
 import org.opencms.file.CmsResourceFilter;
 import org.opencms.file.CmsUser;
@@ -71,6 +74,7 @@ import org.opencms.gwt.CmsIconUtil;
 import org.opencms.gwt.CmsRpcException;
 import org.opencms.gwt.CmsVfsService;
 import org.opencms.gwt.shared.CmsGalleryContainerInfo;
+import org.opencms.gwt.shared.CmsGwtConstants;
 import org.opencms.gwt.shared.CmsListInfoBean;
 import org.opencms.gwt.shared.CmsQuotaStatus;
 import org.opencms.gwt.shared.CmsQuotaStatus.State;
@@ -102,11 +106,13 @@ import org.opencms.site.CmsSite;
 import org.opencms.staticexport.CmsLinkManager;
 import org.opencms.ui.components.CmsResourceIcon;
 import org.opencms.util.CmsDateUtil;
+import org.opencms.util.CmsMacroResolver;
 import org.opencms.util.CmsPath;
 import org.opencms.util.CmsRequestUtil;
 import org.opencms.util.CmsStringUtil;
 import org.opencms.util.CmsUUID;
 import org.opencms.util.CmsUriSplitter;
+import org.opencms.util.I_CmsMacroResolver;
 import org.opencms.workplace.CmsWorkplace;
 import org.opencms.workplace.CmsWorkplaceMessages;
 import org.opencms.workplace.CmsWorkplaceSettings;
@@ -116,6 +122,8 @@ import org.opencms.xml.containerpage.CmsFormatterConfiguration;
 import org.opencms.xml.containerpage.CmsFunctionFormatterBean;
 import org.opencms.xml.containerpage.CmsXmlDynamicFunctionHandler;
 import org.opencms.xml.containerpage.I_CmsFormatterBean;
+import org.opencms.xml.content.CmsXmlContentProperty;
+import org.opencms.xml.content.CmsXmlContentPropertyHelper;
 
 import java.text.Collator;
 import java.text.DateFormat;
@@ -262,6 +270,20 @@ public class CmsGalleryService extends CmsGwtService implements I_CmsGalleryServ
 
             m_resourceType = resourceType;
         }
+    }
+
+    /** Keys for the additional resource information configuration. */
+    enum ResourceInfoConfigKeys {
+        /** The information display mode. */
+        mode,
+        /** The resource property to display. */
+        property,
+        /** Whether to search parent folders for the property value. */
+        recursive,
+        /** Whether to read a localized property value. */
+        localized,
+        /** The optional display label. */
+        label;
     }
 
     /** Bean used to store a single type together with a flag indicating its visibility. */
@@ -615,6 +637,25 @@ public class CmsGalleryService extends CmsGwtService implements I_CmsGalleryServ
     }
 
     /**
+     * Resolves the budget context for gallery warnings.<p>
+     *
+     * The container page takes precedence over the edited content, which may be stored in another website
+     * or the shared folder. Without a page context, the gallery reference path remains authoritative.<p>
+     *
+     * @param context the current request context
+     * @param referenceRootPath the gallery reference resource's VFS root path
+     * @return the VFS root path used to resolve the budget scope
+     */
+    static String getQuotaReferencePath(CmsRequestContext context, String referenceRootPath) {
+
+        Object pageContext = context.getAttribute(CmsRequestContext.ATTRIBUTE_ADE_CONTEXT_PATH);
+        if ((pageContext instanceof String) && CmsStringUtil.isNotEmptyOrWhitespaceOnly((String)pageContext)) {
+            return (String)pageContext;
+        }
+        return referenceRootPath;
+    }
+
+    /**
      * Helper function for getting the IDs of functions which do not fit into a given set of container type/width combinations.
      *
      * @param cms the current CMS context
@@ -784,13 +825,15 @@ public class CmsGalleryService extends CmsGwtService implements I_CmsGalleryServ
     }
 
     /**
-     * @see org.opencms.ade.galleries.shared.rpc.I_CmsGalleryService#getInfoForResource(java.lang.String, java.lang.String)
+     * @see org.opencms.ade.galleries.shared.rpc.I_CmsGalleryService#getInfoForResource(java.lang.String, java.lang.String, java.util.Map)
      */
-    public CmsResultItemBean getInfoForResource(String linkPath, String locale) throws CmsRpcException {
+    public CmsResultItemBean getInfoForResource(String linkPath, String locale, Map<String, String> optionalParameters)
+    throws CmsRpcException {
 
         CmsResultItemBean result = null;
         CmsObject cms = getCmsObject();
         CmsMessages messageBundle = Messages.get().getBundle(getWorkplaceLocale());
+        CmsResource selectedResource = null;
         try {
             if (new CmsUriSplitter(linkPath).getProtocol() != null) {
                 result = new CmsResultItemBean();
@@ -843,7 +886,7 @@ public class CmsGalleryService extends CmsGwtService implements I_CmsGalleryServ
                     CmsObject rootCms = OpenCms.initCmsObject(cms);
                     rootCms.getRequestContext().setSiteRoot("");
                     try {
-                        CmsResource selectedResource = rootCms.readResource(path, CmsResourceFilter.IGNORE_EXPIRATION);
+                        selectedResource = rootCms.readResource(path, CmsResourceFilter.IGNORE_EXPIRATION);
                         long currentTime = System.currentTimeMillis();
                         isInTimeRange = selectedResource.isReleasedAndNotExpired(currentTime);
                         if (selectedResource.isFolder()) {
@@ -934,6 +977,61 @@ public class CmsGalleryService extends CmsGwtService implements I_CmsGalleryServ
                         CmsIconUtil.getIconClasses(CmsIconUtil.TYPE_RESOURCE_NOT_FOUND, null, false));
                 }
             }
+            if (result != null) {
+                String resourceInfoStr = optionalParameters.get(CmsGwtConstants.KEY_RESOURCE_INFO_CONFIG);
+                if (resourceInfoStr != null) {
+                    try {
+                        JSONObject resourceInfo = new JSONObject(resourceInfoStr);
+                        String mode = resourceInfo.optString(ResourceInfoConfigKeys.mode.name());
+                        if ("property".equals(mode)) {
+                            String property = resourceInfo.optString(ResourceInfoConfigKeys.property.name(), null);
+                            boolean localized = resourceInfo.optBoolean(ResourceInfoConfigKeys.localized.name(), false);
+                            boolean recursive = resourceInfo.optBoolean(ResourceInfoConfigKeys.recursive.name(), false);
+                            String labelFromConfig = resourceInfo.optString(ResourceInfoConfigKeys.label.name(), null);
+
+                            if ((property != null) && (selectedResource != null)) {
+                                CmsADEConfigData config = OpenCms.getADEManager().lookupConfigurationWithCache(
+                                    cms,
+                                    selectedResource.getRootPath());
+
+                                CmsProperty prop = null;
+                                prop = cms.readPropertyObject(
+                                    selectedResource,
+                                    property,
+                                    recursive,
+                                    localized ? CmsLocaleManager.getLocale(locale) : null);
+                                String value = prop.getValue();
+                                // if the property is not set, show the most generic property name (without locale suffix) with an empty value
+                                final String propName = (value != null) ? prop.getName() : property;
+                                I_CmsMacroResolver resolver = CmsMacroResolver.newWorkplaceLocaleResolver(cms);
+
+                                String label = null;
+                                if (labelFromConfig == null) {
+                                    CmsXmlContentProperty propConfig = config.getPropertyConfigurationAsMap().get(
+                                        propName); // we use the name of the property that was actually read (might have a locale suffix)
+                                    if ((propConfig != null)
+                                        && !CmsStringUtil.isEmptyOrWhitespaceOnly(propConfig.getNiceName())) {
+                                        CmsXmlContentProperty localizedPropConfig = CmsXmlContentPropertyHelper.resolveMacrosInProperty(
+                                            propConfig,
+                                            resolver);
+                                        label = localizedPropConfig.getNiceName();
+                                    } else {
+                                        label = propName;
+                                    }
+                                } else {
+                                    label = labelFromConfig; // macros in widget config (where this is coming from) have already been resolved during editor initialization
+                                }
+                                result.setImageInfoItem(
+                                    new CmsImageInfoItemBean(label + ":", (value != null) ? value : ""));
+                            }
+                        }
+                    } catch (Exception e) {
+                        LOG.error(e.getLocalizedMessage(), e);
+                    }
+
+                }
+            }
+
         } catch (Throwable t) {
             error(t);
         }
@@ -1024,6 +1122,34 @@ public class CmsGalleryService extends CmsGwtService implements I_CmsGalleryServ
     }
 
     /**
+     * @see org.opencms.ade.galleries.shared.rpc.I_CmsGalleryService#getQuotaInfo(java.lang.String)
+     */
+    public CmsGalleryQuotaInfo getQuotaInfo(String referenceRootPath) {
+
+        String quotaRootPath = getQuotaReferencePath(getCmsObject().getRequestContext(), referenceRootPath);
+        if (CmsStringUtil.isEmptyOrWhitespaceOnly(quotaRootPath)
+            || getCmsObject().getRequestContext().getCurrentProject().isOnlineProject()) {
+            return null;
+        }
+        try {
+            CmsObject cms = OpenCms.initCmsObject(getCmsObject());
+            cms.getRequestContext().setSiteRoot("");
+            // Resolve the context with the caller's permissions before reading the budget snapshot.
+            CmsResource resource = cms.readResource(quotaRootPath, CmsResourceFilter.IGNORE_EXPIRATION);
+            CmsQuotaStatus status = CmsQuotaManager.get().getLimitedStatus(resource.getRootPath(), scope -> false);
+            if ((status == null) || ((status.getState() != State.WARNING) && (status.getState() != State.EXCEEDED))) {
+                return null;
+            }
+            CmsSite site = OpenCms.getSiteManager().getSiteForRootPath(status.getRootPath());
+            return new CmsGalleryQuotaInfo(
+                getGalleryScopeLabel(getCmsObject(), site, status.getRootPath(), true),
+                status);
+        } catch (CmsException e) {
+            return null;
+        }
+    }
+
+    /**
      * Gets the unacknowledged warning for the budget scope containing the gallery context resource.
      * Uses the existing offline size cache without forcing an update.<p>
      *
@@ -1032,7 +1158,8 @@ public class CmsGalleryService extends CmsGwtService implements I_CmsGalleryServ
      */
     public CmsQuotaStatus getQuotaWarning(String referenceRootPath) {
 
-        if (CmsStringUtil.isEmptyOrWhitespaceOnly(referenceRootPath)
+        String quotaRootPath = getQuotaReferencePath(getCmsObject().getRequestContext(), referenceRootPath);
+        if (CmsStringUtil.isEmptyOrWhitespaceOnly(quotaRootPath)
             || getCmsObject().getRequestContext().getCurrentProject().isOnlineProject()) {
             return null;
         }
@@ -1040,7 +1167,7 @@ public class CmsGalleryService extends CmsGwtService implements I_CmsGalleryServ
             CmsObject cms = OpenCms.initCmsObject(getCmsObject());
             cms.getRequestContext().setSiteRoot("");
             // Check the reference resource with the current user's permissions before reading the quota snapshot.
-            CmsResource resource = cms.readResource(referenceRootPath, CmsResourceFilter.IGNORE_EXPIRATION);
+            CmsResource resource = cms.readResource(quotaRootPath, CmsResourceFilter.IGNORE_EXPIRATION);
             CmsGalleryQuotaWarnings warnings = getQuotaWarnings();
             return warnings.getWarning(
                 CmsQuotaManager.get().getLimitedStatus(resource.getRootPath(), warnings::isAcknowledged));
@@ -1778,35 +1905,10 @@ public class CmsGalleryService extends CmsGwtService implements I_CmsGalleryServ
                     // we are in a proper subsite, not just the site itself
                     group = CmsGalleryGroup.subsite;
 
-                    String labelSuffix = cms.getRequestContext().removeSiteRoot(subsitePath);
-                    try {
-                        Map<String, String> properties = CmsProperty.toMap(
-                            cms.readPropertyObjects(cms.getRequestContext().removeSiteRoot(subsitePath), false));
-                        for (String propName : new String[] {
-                            CmsPropertyDefinition.PROPERTY_TITLE,
-                            CmsPropertyDefinition.PROPERTY_NAVTEXT}) {
-                            String propValue = properties.get(propName);
-                            if (propValue != null) {
-                                labelSuffix = propValue;
-                                break;
-                            }
-                        }
-                    } catch (Exception e) {
-                        LOG.error(e.getLocalizedMessage(), e);
-                    }
-                    groupLabel = Messages.get().getBundle(wpLocale).key(
-                        Messages.GUI_GALLERIES_GROUP_SUBSITE_1,
-                        labelSuffix);
+                    groupLabel = getGalleryScopeLabel(cms, site, subsitePath, false);
                 } else if ((site != null) && CmsStringUtil.isPrefixPath(site.getSiteRoot(), res.getRootPath())) {
                     group = CmsGalleryGroup.site;
-                    String labelSuffix;
-                    labelSuffix = site.getTitle();
-                    if (CmsStringUtil.isEmptyOrWhitespaceOnly(labelSuffix)) {
-                        labelSuffix = site.getSiteRoot();
-                    }
-                    groupLabel = Messages.get().getBundle(wpLocale).key(
-                        Messages.GUI_GALLERIES_GROUP_SITE_1,
-                        labelSuffix);
+                    groupLabel = getGalleryScopeLabel(cms, site, site.getSiteRoot(), false);
                 } else if (CmsStringUtil.isPrefixPath(CmsResource.VFS_FOLDER_SYSTEM, res.getRootPath())
                     || OpenCms.getSiteManager().startsWithShared(res.getRootPath())) {
                     group = CmsGalleryGroup.shared;
@@ -2537,6 +2639,47 @@ public class CmsGalleryService extends CmsGwtService implements I_CmsGalleryServ
             galleriesList,
             (a, b) -> ComparisonChain.start().compare(a.getRootPath(), b.getRootPath()).result());
         return galleriesList;
+    }
+
+    /**
+     * Gets the shared label for a website or subsite in gallery groups and budget warnings.<p>
+     *
+     * @param cms the current CMS context
+     * @param site the containing website
+     * @param scopeRootPath the website or subsite root path
+     * @param quotaSummary whether to use the budget summary caption instead of the group heading
+     * @return the localized label
+     */
+    private String getGalleryScopeLabel(CmsObject cms, CmsSite site, String scopeRootPath, boolean quotaSummary) {
+
+        if ((site != null) && new CmsPath(scopeRootPath).equals(new CmsPath(site.getSiteRoot()))) {
+            String labelSuffix = site.getTitle();
+            if (CmsStringUtil.isEmptyOrWhitespaceOnly(labelSuffix)) {
+                labelSuffix = site.getSiteRoot();
+            }
+            return Messages.get().getBundle(getWorkplaceLocale()).key(
+                quotaSummary ? Messages.GUI_QUOTA_SCOPE_SITE_1 : Messages.GUI_GALLERIES_GROUP_SITE_1,
+                labelSuffix);
+        }
+        String labelSuffix = cms.getRequestContext().removeSiteRoot(scopeRootPath);
+        try {
+            Map<String, String> properties = CmsProperty.toMap(
+                cms.readPropertyObjects(cms.getRequestContext().removeSiteRoot(scopeRootPath), false));
+            for (String propName : new String[] {
+                CmsPropertyDefinition.PROPERTY_TITLE,
+                CmsPropertyDefinition.PROPERTY_NAVTEXT}) {
+                String propValue = properties.get(propName);
+                if (propValue != null) {
+                    labelSuffix = propValue;
+                    break;
+                }
+            }
+        } catch (Exception e) {
+            LOG.error(e.getLocalizedMessage(), e);
+        }
+        return Messages.get().getBundle(getWorkplaceLocale()).key(
+            quotaSummary ? Messages.GUI_QUOTA_SCOPE_SUBSITE_1 : Messages.GUI_GALLERIES_GROUP_SUBSITE_1,
+            labelSuffix);
     }
 
     /**

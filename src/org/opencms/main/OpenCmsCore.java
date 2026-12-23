@@ -159,6 +159,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -398,6 +399,9 @@ public final class OpenCmsCore {
 
     /** The future for the online folder size tracker. */
     private Future<CmsFolderSizeTracker> m_onlineFolderSizeTrackerFuture;
+
+    /** Guards the start of the folder size trackers. */
+    private final Object m_folderSizeTrackerLock = new Object();
 
     private List<Runnable> m_shutdownActions = new CopyOnWriteArrayList<Runnable>();
 
@@ -748,7 +752,7 @@ public final class OpenCmsCore {
     protected CmsFolderSizeTracker getFolderSizeTracker(boolean online) {
 
         try {
-            return online ? m_onlineFolderSizeTrackerFuture.get() : m_folderSizeTrackerFuture.get();
+            return startFolderSizeTracker(online).get();
         } catch (Exception e) {
             LOG.error(e.getLocalizedMessage(), e);
             return null;
@@ -1998,7 +2002,7 @@ public final class OpenCmsCore {
      */
     protected synchronized void initContext(ServletContext context) throws CmsInitException {
 
-        m_gwtServiceContexts = new HashMap<String, CmsGwtServiceContext2>();
+        m_gwtServiceContexts = new ConcurrentHashMap<String, CmsGwtServiceContext2>();
 
         // automatic servlet container recognition and specific behavior:
         CmsServletContainerSettings servletContainerSettings = new CmsServletContainerSettings(context);
@@ -2865,18 +2869,20 @@ public final class OpenCmsCore {
             LOG.error(e.getLocalizedMessage(), e);
         }
 
-        try {
-            m_folderSizeTrackerFuture = m_executor.submit(
-                () -> new CmsFolderSizeTracker(m_configAdminCms, false).initialize());
-        } catch (Exception e) {
-            LOG.error(e.getLocalizedMessage(), e);
-        }
+        if (OpenCms.getRunLevel() == OpenCms.RUNLEVEL_4_SERVLET_ACCESS) {
+            // loading a tracker reads the folder sizes of the whole VFS; the shell has no use for them,
+            // there a tracker is only started on first use (see getFolderSizeTracker)
+            try {
+                startFolderSizeTracker(false);
+            } catch (Exception e) {
+                LOG.error(e.getLocalizedMessage(), e);
+            }
 
-        try {
-            m_onlineFolderSizeTrackerFuture = m_executor.submit(
-                () -> new CmsFolderSizeTracker(m_configAdminCms, true).initialize());
-        } catch (Exception e) {
-            LOG.error(e.getLocalizedMessage(), e);
+            try {
+                startFolderSizeTracker(true);
+            } catch (Exception e) {
+                LOG.error(e.getLocalizedMessage(), e);
+            }
         }
 
         // everything is initialized, now start publishing
@@ -3048,12 +3054,12 @@ public final class OpenCmsCore {
      */
     private synchronized CmsGwtService getGwtService(String serviceName, ServletConfig servletConfig) throws Throwable {
 
-        CmsGwtServiceContext2 context = m_gwtServiceContexts.get(serviceName);
-        if (context == null) {
-            context = new CmsGwtServiceContext2(serviceName);
-            m_gwtServiceContexts.put(serviceName, context);
-        }
-        CmsGwtService gwtService = (CmsGwtService)Class.forName(serviceName).getDeclaredConstructor().newInstance();
+        Class<? extends CmsGwtService> serviceClass = Class.forName(
+            serviceName,
+            false,
+            getClass().getClassLoader()).asSubclass(CmsGwtService.class);
+        CmsGwtService gwtService = serviceClass.getDeclaredConstructor().newInstance();
+        CmsGwtServiceContext2 context = m_gwtServiceContexts.computeIfAbsent(serviceName, CmsGwtServiceContext2::new);
         gwtService.init(servletConfig);
         gwtService.setContext(context);
         return gwtService;
@@ -3554,6 +3560,28 @@ public final class OpenCmsCore {
                 }
             }
             m_instance.m_runLevel = level;
+        }
+    }
+
+    /**
+     * Starts loading the folder size tracker for the Online or Offline project, unless it was already started.<p>
+     *
+     * @param online true for the online folder size tracker, false for the offline one
+     * @return the future for the tracker
+     */
+    private Future<CmsFolderSizeTracker> startFolderSizeTracker(boolean online) {
+
+        synchronized (m_folderSizeTrackerLock) {
+            Future<CmsFolderSizeTracker> future = online ? m_onlineFolderSizeTrackerFuture : m_folderSizeTrackerFuture;
+            if (future == null) {
+                future = m_executor.submit(() -> new CmsFolderSizeTracker(m_configAdminCms, online).initialize());
+                if (online) {
+                    m_onlineFolderSizeTrackerFuture = future;
+                } else {
+                    m_folderSizeTrackerFuture = future;
+                }
+            }
+            return future;
         }
     }
 
