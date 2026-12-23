@@ -41,6 +41,7 @@ import org.opencms.main.CmsLog;
 import org.opencms.main.I_CmsEventListener;
 import org.opencms.main.OpenCms;
 import org.opencms.report.I_CmsReport;
+import org.opencms.security.CmsJspPolicy;
 import org.opencms.security.CmsRole;
 import org.opencms.security.CmsRoleViolationException;
 import org.opencms.security.I_CmsPrincipal;
@@ -472,6 +473,58 @@ public class CmsImportExportManager {
         m_resourcetypes = new ArrayList<String>();
     }
 
+    private static void checkFiles(CmsObject cms, Document manifest) throws CmsException {
+
+        var files = manifest.getRootElement().element("files");
+        if (files == null) {
+            return;
+        }
+        for (var file : files.elements(N_FILE)) {
+            String path = file.elementTextTrim(N_DESTINATION);
+            String type = file.elementTextTrim(N_TYPE);
+            int id = -1;
+            if (type != null) {
+                try {
+                    id = OpenCms.getResourceManager().getResourceType(type).getTypeId();
+                } catch (org.opencms.loader.CmsLoaderException unknown) {
+                    // New module types are checked again at VFS write time.
+                }
+            }
+            CmsJspPolicy.check(cms.getRequestContext(), path == null ? "" : path, id);
+        }
+    }
+
+    private static Document readManifest(CmsImportParameters parameters) throws CmsImportExportException {
+
+        Document manifest;
+        InputStream stream = null;
+        CmsImportHelper helper = new CmsImportHelper(parameters);
+        try {
+            helper.openFile();
+            stream = helper.getFileStream(CmsImportExportManager.EXPORT_MANIFEST);
+            SAXReader reader = new SAXReader(false);
+            reader.setValidation(false);
+            reader.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+            reader.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            reader.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            manifest = reader.read(stream);
+        } catch (Throwable e) {
+            throw new CmsImportExportException(
+                Messages.get().container(Messages.ERR_IMPORTEXPORT_FILE_NOT_FOUND_1, EXPORT_MANIFEST),
+                e);
+        } finally {
+            try {
+                if (stream != null) {
+                    stream.close();
+                }
+            } catch (Exception e) {
+                // noop
+            }
+            helper.closeFile();
+        }
+        return manifest;
+    }
+
     /** Adds the provided default timestamp mode for the resourcetypes in list {@link #m_resourcetypes}.
      * The method is called by the digester.
      * @param timestampMode the timestamp mode to add as default.
@@ -618,6 +671,14 @@ public class CmsImportExportManager {
         m_tempExportpointPaths.add(path);
     }
 
+    /** Check the incoming files before a replacement removes any installed resources. */
+    public void checkModuleFiles(CmsObject cms, CmsImportParameters parameters) throws CmsException {
+
+        if (!OpenCms.getDefaultUsers().isUserAdmin(cms.getRequestContext().getCurrentUser().getName())) {
+            checkFiles(cms, readManifest(parameters));
+        }
+    }
+
     /**
      * Checks if imported pages should be converted into XML pages.<p>
      *
@@ -758,45 +819,7 @@ public class CmsImportExportManager {
     public I_CmsImportExportHandler getImportExportHandler(CmsImportParameters parameters)
     throws CmsImportExportException {
 
-        Document manifest;
-        InputStream stream = null;
-        CmsImportHelper helper = new CmsImportHelper(parameters);
-        try {
-            helper.openFile();
-            stream = helper.getFileStream(CmsImportExportManager.EXPORT_MANIFEST);
-            SAXReader reader = new SAXReader(false);
-            reader.setValidation(false);
-            reader.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-            manifest = reader.read(stream);
-        } catch (Throwable e) {
-            throw new CmsImportExportException(
-                Messages.get().container(Messages.ERR_IMPORTEXPORT_FILE_NOT_FOUND_1, EXPORT_MANIFEST),
-                e);
-        } finally {
-            try {
-                if (stream != null) {
-                    stream.close();
-                }
-            } catch (Exception e) {
-                // noop
-            }
-            helper.closeFile();
-        }
-        for (int i = 0; i < m_importExportHandlers.size(); i++) {
-            I_CmsImportExportHandler handler = m_importExportHandlers.get(i);
-            if (handler.matches(manifest)) {
-                return handler;
-            }
-        }
-
-        CmsMessageContainer message = Messages.get().container(
-            Messages.ERR_IMPORTEXPORT_ERROR_NO_HANDLER_FOUND_1,
-            EXPORT_MANIFEST);
-        if (LOG.isDebugEnabled()) {
-            LOG.debug(message.key());
-        }
-
-        throw new CmsImportExportException(message);
+        return findHandler(readManifest(parameters));
     }
 
     /**
@@ -899,7 +922,9 @@ public class CmsImportExportManager {
         try {
             OpenCms.fireCmsEvent(
                 new CmsEvent(I_CmsEventListener.EVENT_CLEAR_CACHES, Collections.<String, Object> emptyMap()));
-            I_CmsImportExportHandler handler = getImportExportHandler(parameters);
+            Document manifest = readManifest(parameters);
+            checkFiles(cms, manifest);
+            I_CmsImportExportHandler handler = findHandler(manifest);
             synchronized (handler) {
                 handler.setImportParameters(parameters);
                 handler.importData(cms, report);
@@ -1105,5 +1130,24 @@ public class CmsImportExportManager {
         } else {
             return name;
         }
+    }
+
+    private I_CmsImportExportHandler findHandler(Document manifest) throws CmsImportExportException {
+
+        for (int i = 0; i < m_importExportHandlers.size(); i++) {
+            I_CmsImportExportHandler handler = m_importExportHandlers.get(i);
+            if (handler.matches(manifest)) {
+                return handler;
+            }
+        }
+
+        CmsMessageContainer message = Messages.get().container(
+            Messages.ERR_IMPORTEXPORT_ERROR_NO_HANDLER_FOUND_1,
+            EXPORT_MANIFEST);
+        if (LOG.isDebugEnabled()) {
+            LOG.debug(message.key());
+        }
+
+        throw new CmsImportExportException(message);
     }
 }

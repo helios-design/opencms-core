@@ -140,6 +140,7 @@ public class CmsResourceWrapperModulesNonLazy extends A_CmsResourceWrapper {
             CmsFile file = new CmsFile(res);
             file.setContents(content);
             OpenCms.getModuleManager().getImportExportRepository().importModule(
+                cms,
                 CmsResource.getName(resourcename),
                 content);
             m_importFileUpdateCache.put(resourcename, Long.valueOf(System.currentTimeMillis()));
@@ -284,6 +285,7 @@ public class CmsResourceWrapperModulesNonLazy extends A_CmsResourceWrapper {
 
         if (checkAccess(cms) && matchParentPath(IMPORT_PATH, resource.getRootPath())) {
             OpenCms.getModuleManager().getImportExportRepository().importModule(
+                cms,
                 CmsResource.getName(resource.getRootPath()),
                 resource.getContents());
             m_importFileUpdateCache.put(resource.getRootPath(), Long.valueOf(System.currentTimeMillis()));

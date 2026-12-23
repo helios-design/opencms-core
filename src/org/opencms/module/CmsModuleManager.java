@@ -920,6 +920,7 @@ public class CmsModuleManager {
     public CmsReplaceModuleInfo replaceModule(CmsObject cms, String importFile, I_CmsReport report)
     throws CmsException {
 
+        OpenCms.getImportExportManager().checkModuleFiles(cms, new CmsImportParameters(importFile, "/", true));
         CmsModule module = CmsModuleImportExportHandler.readModuleFromImport(importFile);
 
         boolean hasModule = hasModule(module.getName());

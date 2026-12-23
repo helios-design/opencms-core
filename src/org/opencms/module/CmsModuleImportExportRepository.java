@@ -278,14 +278,8 @@ public class CmsModuleImportExportRepository {
         return m_moduleLog;
     }
 
-    /**
-     * Imports module data.<p>
-     *
-     * @param name the module file name
-     * @param content the module ZIP file data
-     * @throws CmsException if something goes wrong
-     */
-    public synchronized void importModule(String name, byte[] content) throws CmsException {
+    /** Retain the identity of the importing user for permission checks. */
+    public synchronized void importModule(CmsObject actor, String name, byte[] content) throws CmsException {
 
         String moduleName = null;
         boolean ok = true;
@@ -307,7 +301,7 @@ public class CmsModuleImportExportRepository {
                 CmsModule module = CmsModuleImportExportHandler.readModuleFromImport(targetFilePath);
                 moduleName = module.getName();
                 I_CmsReport report = createReport();
-                OpenCms.getModuleManager().replaceModule(m_adminCms, targetFilePath, report);
+                OpenCms.getModuleManager().replaceModule(actor, targetFilePath, report);
                 new File(targetFilePath).delete();
                 if (report.hasError() || report.hasWarning()) {
                     ok = false;
