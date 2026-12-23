@@ -677,8 +677,6 @@ public class CmsSessionManager {
         output.append("[CmsSessions]:\n");
         while (i.hasNext()) {
             CmsSessionInfo sessionInfo = i.next();
-            output.append(sessionInfo.getSessionId().toString());
-            output.append(" : ");
             output.append(sessionInfo.getUserId().toString());
             output.append('\n');
         }
@@ -905,10 +903,7 @@ public class CmsSessionManager {
         }
 
         if (LOG.isDebugEnabled()) {
-            LOG.debug(tid + Messages.get().getBundle().key(Messages.LOG_SESSION_CREATED_1, event.getSession().getId()));
-            if (request != null) {
-                LOG.debug(tid + "Session created in request: " + request.getRequestURL());
-            }
+            LOG.debug("Session created");
             StringWriter sw = new StringWriter();
             new Throwable("").printStackTrace(new PrintWriter(sw));
             String stackTrace = sw.toString();
@@ -964,7 +959,7 @@ public class CmsSessionManager {
         }
 
         if (LOG.isDebugEnabled()) {
-            LOG.debug(Messages.get().getBundle().key(Messages.LOG_SESSION_DESTROYED_1, event.getSession().getId()));
+            LOG.debug("Session destroyed");
         }
     }
 

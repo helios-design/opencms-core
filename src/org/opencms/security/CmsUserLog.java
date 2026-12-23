@@ -108,7 +108,7 @@ public class CmsUserLog {
      */
     public static void logPasswordResetRequest(CmsObject cms, String user) {
 
-        LOG.info("password reset request: " + user + " " + context(cms));
+        LOG.info("password reset request: " + formatUser(user) + " " + context(cms));
     }
 
     /**
@@ -152,7 +152,7 @@ public class CmsUserLog {
      */
     public static void logSetForceResetPassword(CmsObject cms, String user) {
 
-        LOG.info("forcing password reset on next login: " + user + " " + context(cms));
+        LOG.info("forcing password reset on next login: " + formatUser(user) + " " + context(cms));
     }
 
     /**
@@ -207,7 +207,7 @@ public class CmsUserLog {
      */
     private static String formatUser(String userName) {
 
-        return CmsFileUtil.removeLeadingSeparator(userName);
+        return userName == null ? "" : CmsFileUtil.removeLeadingSeparator(userName).replaceAll("\\p{Cntrl}", "_");
     }
 
 }

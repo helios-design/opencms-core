@@ -320,9 +320,7 @@ public class OpenCmsServlet extends HttpServlet implements I_CmsRequestHandler {
         currentRequestStack.push(req);
         requestCacheStack.push(new RequestCache());
         final CmsUUID requestId = new CmsUUID();
-        RequestInfo reqInfo = new RequestInfo(
-            req.getRequestURL().toString() + (req.getQueryString() != null ? "?" + req.getQueryString() : ""),
-            System.currentTimeMillis());
+        RequestInfo reqInfo = new RequestInfo(req.getRequestURI().split(";", 2)[0], System.currentTimeMillis());
         activeRequests.put(requestId, reqInfo);
         try {
 

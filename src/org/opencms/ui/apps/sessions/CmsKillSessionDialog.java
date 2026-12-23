@@ -98,7 +98,7 @@ public class CmsKillSessionDialog extends CmsBasicDialog {
                 for (String sessionId : sessionIds) {
                     try {
                         OpenCms.getSessionManager().killSession(A_CmsUI.getCmsObject(), new CmsUUID(sessionId));
-                        LOG.info("Kill session of user with id '" + sessionId + "'");
+                        LOG.info("Administrator terminated a session");
                     } catch (NumberFormatException | CmsException e) {
                         //current session cannot be killed
                     }

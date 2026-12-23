@@ -1426,11 +1426,7 @@ public final class OpenCmsCore {
      */
     protected CmsObject initCmsObjectFromSession(HttpServletRequest req) throws CmsException {
 
-        String url = req.getRequestURL().toString();
-        String p = "[ " + url + " ] ";
-        if (LOG.isDebugEnabled()) {
-            LOG.debug(p + "Trying to init cms object from session for request \"" + req.toString() + "\".");
-        }
+        String p = "[session] ";
         // try to get an OpenCms user session info object for this request
         CmsSessionInfo sessionInfo = m_sessionManager.getSessionInfo(req);
 

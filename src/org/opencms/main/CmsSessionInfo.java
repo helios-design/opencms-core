@@ -337,7 +337,6 @@ public class CmsSessionInfo implements Comparable<CmsSessionInfo>, Serializable 
 
         StringBuffer str = new StringBuffer(64);
         str.append("[");
-        str.append("sessionId: ").append(m_sessionId).append(", ");
         str.append("userId: ").append(m_userId).append(", ");
         str.append("projectId: ").append(m_projectId).append(", ");
         str.append("siteRoot: ").append(m_siteRoot).append(", ");
