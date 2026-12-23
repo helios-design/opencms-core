@@ -5993,6 +5993,10 @@ public final class CmsDriverManager implements I_CmsEventListener {
         if (CmsStringUtil.isEmptyOrWhitespaceOnly(password)) {
             throw new CmsDbEntryNotFoundException(Messages.get().container(Messages.ERR_UNKNOWN_USER_1, userName));
         }
+        if (dbc.currentUser().isGuestUser()) {
+            // The user driver verifies the password during readUser. Skip that work for locked user/IP pairs.
+            OpenCms.getLoginManager().checkInvalidLogins(userName, remoteAddress);
+        }
         CmsUser newUser;
         CmsUser userCopy;
         try {

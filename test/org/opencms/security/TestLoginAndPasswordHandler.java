@@ -35,12 +35,16 @@ import org.opencms.file.CmsUser;
 import org.opencms.i18n.CmsEncoder;
 import org.opencms.main.CmsException;
 import org.opencms.main.OpenCms;
+import org.opencms.main.OpenCmsCore;
 import org.opencms.security.twofactor.CmsSecondFactorInfo;
 import org.opencms.security.twofactor.CmsSecondFactorSetupInfo;
 import org.opencms.test.OpenCmsTestRunner;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.HashMap;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -104,6 +108,53 @@ public class TestLoginAndPasswordHandler extends OpenCmsTestRunner {
             adminUserPassword.length(),
             newPasswordDigested.length(),
             "Password length for Admin user not equal to expected digested password length");
+    }
+
+    /** Locked requests must skip password verification in both phases of a Workplace login. */
+    @Test
+    @Order(10)
+    public void testLockedLoginSkipsPasswordVerification() throws Exception {
+
+        CmsObject admin = getCmsObject();
+        CmsObject guest = OpenCms.initCmsObject(OpenCms.getDefaultUsers().getUserGuest());
+        String name = "lockoutTest";
+        String password = "testPassword";
+        CmsUser user = admin.createUser(name, password, "", new HashMap<>());
+        int limit = OpenCms.getLoginManager().getMaxBadAttempts();
+        assertTrue(limit > 0);
+        Method getInstance = OpenCmsCore.class.getDeclaredMethod("getInstance");
+        getInstance.setAccessible(true);
+        Object core = getInstance.invoke(null);
+        Field field = OpenCmsCore.class.getDeclaredField("m_passwordHandler");
+        field.setAccessible(true);
+        I_CmsPasswordHandler original = OpenCms.getPasswordHandler();
+        try {
+            for (int i = 1; i < limit; i++) {
+                Assertions.assertThrows(
+                    CmsAuthentificationException.class,
+                    () -> guest.checkLoginUser(name, "incorrect"));
+            }
+            Assertions.assertThrows(CmsUserDisabledException.class, () -> guest.checkLoginUser(name, "incorrect"));
+            assertTrue(OpenCms.getLoginManager().isUserLocked(user));
+            CmsObject otherGuest = OpenCms.initCmsObject(OpenCms.getDefaultUsers().getUserGuest());
+            assertEquals(name, otherGuest.loginUser(name, password, "192.0.2.10"));
+
+            // Fail on any hash attempt, even if a later lockout check would reject the login.
+            field.set(core, new CmsDefaultPasswordHandler() {
+
+                @Override
+                public boolean checkPassword(String plainPassword, String digestedPassword, boolean useFallback) {
+
+                    throw new AssertionError("Password verification invoked for a locked account");
+                }
+            });
+            Assertions.assertThrows(CmsUserDisabledException.class, () -> guest.checkLoginUser(name, password));
+            Assertions.assertThrows(CmsUserDisabledException.class, () -> guest.loginUser("/" + name, "incorrect"));
+        } finally {
+            field.set(core, original);
+            OpenCms.getLoginManager().unlockUser(admin, user);
+        }
+        assertEquals(name, guest.loginUser(name, password));
     }
 
     /**
