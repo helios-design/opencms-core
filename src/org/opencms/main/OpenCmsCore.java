@@ -3355,12 +3355,8 @@ public final class OpenCmsCore {
             // get path info from request
             requestedResource = getPathInfo(request);
 
-            // check for special header for remote address
-            remoteAddr = request.getHeader(CmsRequestUtil.HEADER_X_FORWARDED_FOR);
-            if (remoteAddr == null) {
-                // if header is not available, use default remote address
-                remoteAddr = request.getRemoteAddr();
-            }
+            // Proxy trust is established by the servlet container, never by client-supplied headers.
+            remoteAddr = request.getRemoteAddr();
 
             // check for special "time warp" browsing
             HttpSession session = request.getSession(false);

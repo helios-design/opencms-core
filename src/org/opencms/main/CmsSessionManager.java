@@ -1024,21 +1024,11 @@ public class CmsSessionManager {
      */
     private String generateClientToken(HttpServletRequest request) {
 
-        String ip = request.getHeader(HEADER_TRUE_CLIENT_IP);
-        if (CmsStringUtil.isEmptyOrWhitespaceOnly(ip)) {
-            ip = request.getHeader(HEADER_X_FORWARDED_FOR);
-            if ((ip != null) && ip.contains(",")) {
-                ip = ip.split(",")[0];
-            }
-        }
-        if ((ip == null) || CmsStringUtil.isEmptyOrWhitespaceOnly(ip)) {
-            ip = request.getRemoteAddr();
-        }
-
+        String ip = request.getRemoteAddr();
         if (!m_generateIpBasedClientToken) {
             ip = "127.0.0.1"; // use localhost
         }
 
-        return String.valueOf(ip.hashCode());
+        return org.apache.commons.codec.digest.DigestUtils.sha256Hex(ip);
     }
 }

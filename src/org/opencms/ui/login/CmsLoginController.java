@@ -686,7 +686,7 @@ public class CmsLoginController {
                 // A second factor may have arrived in a separate request.
                 String loginIp = CmsVaadinUtils.getRequest().getRemoteAddr();
                 try {
-                    loginCms.loginUser(realUser, password, secondFactorInfo);
+                    loginCms.loginUser(realUser, password, secondFactorInfo, loginIp);
                 } catch (CmsException e) {
                     CmsLoginAudit.WORKPLACE.result(realUser, loginIp, e);
                     throw e;

@@ -179,7 +179,7 @@ public class CmsDefaultAuthorizationHandler extends A_CmsAuthorizationHandler {
 
         CmsLoginAudit audit = isWorkplacePath(request) ? CmsLoginAudit.WORKPLACE : CmsLoginAudit.WEB;
         try {
-            cms.loginUser(user, password);
+            cms.loginUser(user, password, request.getRemoteAddr());
         } catch (CmsException e) {
             audit.result(user, request.getRemoteAddr(), e);
             throw e;
