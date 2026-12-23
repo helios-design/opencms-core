@@ -30,10 +30,12 @@ package org.opencms.ui.login;
 import org.opencms.file.CmsObject;
 import org.opencms.file.CmsUser;
 import org.opencms.gwt.CmsVfsService;
-import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
+import org.opencms.security.CmsHeliosSecurity;
+import org.opencms.security.CmsHeliosSecurityFilter;
 import org.opencms.security.CmsOrganizationalUnit;
+import org.opencms.security.CmsSecurityAlerts;
 import org.opencms.security.CmsUserLog;
 import org.opencms.ui.A_CmsUI;
 import org.opencms.ui.CmsVaadinUtils;
@@ -47,12 +49,9 @@ import java.util.List;
 import java.util.Locale;
 
 import org.apache.commons.logging.Log;
-import org.apache.commons.mail2.core.EmailException;
 
 import com.vaadin.ui.Button;
 import com.vaadin.ui.Button.ClickEvent;
-import com.vaadin.ui.Notification;
-import com.vaadin.ui.Notification.Type;
 import com.vaadin.v7.data.Validator.InvalidValueException;
 import com.vaadin.v7.data.validator.EmailValidator;
 import com.vaadin.v7.ui.AbstractField;
@@ -138,29 +137,28 @@ public class CmsForgotPasswordDialog extends VerticalLayout implements I_CmsHasB
                 }
                 String selectedOu = getSelectedOrgUnit();
                 String fullName = CmsStringUtil.joinPaths(selectedOu, m_userField.getValue());
-                if (sendPasswordResetLink(CmsLoginUI.m_adminCms, fullName, m_emailField.getValue())) {
+                String email = m_emailField.getValue();
+                if (CmsHeliosSecurity.get().limits().resetAllowed(fullName, CmsHeliosSecurityFilter.clientIp())) {
+                    CmsSecurityAlerts.submit(() -> sendPasswordResetLink(CmsLoginUI.m_adminCms, fullName, email));
                     CmsUserLog.logPasswordResetRequest(A_CmsUI.getCmsObject(), fullName);
-                    // Since we need to actually go to a different page here, we can't use a Vaadin notification,
-                    // because we don't get notified on the server when the user clicks it.
-                    CmsVaadinUtils.showAlert(
-                        Messages.get().getBundle(A_CmsUI.get().getLocale()).key(
-                            Messages.GUI_PWCHANGE_MAILSENT_HEADER_0),
-                        Messages.get().getBundle(A_CmsUI.get().getLocale()).key(
-                            Messages.GUI_PWCHANGE_MAILSENT_MESSAGE_0),
-                        new Runnable() {
-
-                            public void run() {
-
-                                A_CmsUI.get().getPage().setLocation(
-                                    OpenCms.getLinkManager().substituteLinkForUnknownTarget(
-                                        CmsLoginUI.m_adminCms,
-                                        CmsWorkplaceLoginHandler.LOGIN_HANDLER,
-                                        false));
-
-                            }
-
-                        });
                 }
+                // Confirmation is independent of account existence and mail delivery.
+                CmsVaadinUtils.showAlert(
+                    Messages.get().getBundle(A_CmsUI.get().getLocale()).key(Messages.GUI_PWCHANGE_MAILSENT_HEADER_0),
+                    Messages.get().getBundle(A_CmsUI.get().getLocale()).key(Messages.GUI_PWCHANGE_MAILSENT_MESSAGE_0),
+                    new Runnable() {
+
+                        public void run() {
+
+                            A_CmsUI.get().getPage().setLocation(
+                                OpenCms.getLinkManager().substituteLinkForUnknownTarget(
+                                    CmsLoginUI.m_adminCms,
+                                    CmsWorkplaceLoginHandler.LOGIN_HANDLER,
+                                    false));
+
+                        }
+
+                    });
             }
 
         });
@@ -177,24 +175,14 @@ public class CmsForgotPasswordDialog extends VerticalLayout implements I_CmsHasB
      */
     public static boolean sendPasswordResetLink(CmsObject cms, String fullUserName, String email) {
 
-        LOG.info("Trying to find user for email " + email);
-        email = email.trim();
-
         try {
-            CmsUser foundUser = null;
-            try {
-                foundUser = cms.readUser(fullUserName);
-            } catch (CmsException e) {
-                LOG.error(e.getLocalizedMessage(), e);
-            }
-            if ((foundUser == null)
+            cms = OpenCms.initCmsObject(cms);
+            CmsUser foundUser = cms.readUser(fullUserName);
+            if (!foundUser.isEnabled()
                 || CmsStringUtil.isEmptyOrWhitespaceOnly(email)
-                || !email.equalsIgnoreCase(foundUser.getEmail())
+                || !email.trim().equalsIgnoreCase(foundUser.getEmail())
                 || foundUser.isManaged()
                 || foundUser.isWebuser()) {
-                Notification.show(
-                    CmsVaadinUtils.getMessageText(Messages.GUI_PWCHANGE_EMAIL_MISMATCH_0),
-                    Type.ERROR_MESSAGE);
                 return false;
             }
             long now = System.currentTimeMillis();
@@ -204,25 +192,16 @@ public class CmsForgotPasswordDialog extends VerticalLayout implements I_CmsHasB
             String link = OpenCms.getLinkManager().getWorkplaceLink(cms, CmsWorkplaceLoginHandler.LOGIN_HANDLER, false)
                 + "?at="
                 + token;
-            LOG.info("Sending password reset link to user " + foundUser.getName() + ": " + link);
             CmsPasswordChangeNotification notification = new CmsPasswordChangeNotification(
                 cms,
                 foundUser,
                 link,
                 expirationStr);
-            try {
-                notification.send();
-            } catch (EmailException e) {
-                Notification.show(
-                    Messages.get().getBundle(A_CmsUI.get().getLocale()).key(Messages.GUI_PWCHANGE_MAIL_SEND_ERROR_0),
-                    Type.ERROR_MESSAGE);
-                LOG.error(e.getLocalizedMessage(), e);
-                return false;
-            }
-
+            notification.send();
+        } catch (org.opencms.file.CmsDataAccessException unknown) {
+            return false;
         } catch (Exception e) {
-            LOG.error(e.getLocalizedMessage(), e);
-            Notification.show(e.getLocalizedMessage(), Type.ERROR_MESSAGE);
+            LOG.error("Unable to process a password reset email");
             return false;
         }
         return true;

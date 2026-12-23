@@ -55,6 +55,7 @@
         <loginmanager>
             <disableMinutes>15</disableMinutes>
             <maxBadAttempts>5</maxBadAttempts>
+            <tokenLifetime>30m</tokenLifetime>
         </loginmanager>
         <helios-security>
             <setting name="strict-workplace">true</setting>

@@ -118,8 +118,10 @@ import org.opencms.security.CmsOrganizationalUnit;
 import org.opencms.security.CmsPasswordEncryptionException;
 import org.opencms.security.CmsPermissionSet;
 import org.opencms.security.CmsPermissionSetCustom;
+import org.opencms.security.CmsPersistentLoginTokenHandler;
 import org.opencms.security.CmsPrincipal;
 import org.opencms.security.CmsRole;
+import org.opencms.security.CmsSecurityAlerts;
 import org.opencms.security.CmsSecurityException;
 import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.security.I_CmsPermissionHandler;
@@ -129,6 +131,7 @@ import org.opencms.security.twofactor.CmsSecondFactorInfo;
 import org.opencms.security.twofactor.CmsSecondFactorSetupException;
 import org.opencms.security.twofactor.CmsTwoFactorAuthenticationHandler;
 import org.opencms.site.CmsSiteMatcher;
+import org.opencms.ui.login.CmsTokenValidator;
 import org.opencms.util.CmsFileUtil;
 import org.opencms.util.CmsPath;
 import org.opencms.util.CmsStringUtil;
@@ -817,6 +820,12 @@ public final class CmsDriverManager implements I_CmsEventListener {
 
         // return the configured driver manager
         return driverManager;
+    }
+
+    private static void clearCredentials(CmsUser user) {
+
+        user.deleteAdditionalInfo(CmsTokenValidator.ADDINFO_KEY);
+        user.getAdditionalInfo().keySet().removeIf(k -> k.startsWith(CmsPersistentLoginTokenHandler.KEY_PREFIX));
     }
 
     /**
@@ -9191,7 +9200,9 @@ public final class CmsDriverManager implements I_CmsEventListener {
                 CmsUserSettings.ADDITIONAL_INFO_LAST_PASSWORD_CHANGE,
                 "" + System.currentTimeMillis());
             user.deleteAdditionalInfo(CmsUserSettings.ADDITIONAL_INFO_PASSWORD_RESET);
+            clearCredentials(user);
             getUserDriver(dbc).writeUser(dbc, user);
+            passwordChanged(dbc, user);
 
             if (!dbc.getProjectId().isNullUUID()) {
                 // user modified event is not needed
@@ -9685,7 +9696,9 @@ public final class CmsDriverManager implements I_CmsEventListener {
         user.getAdditionalInfo().put(
             CmsUserSettings.ADDITIONAL_INFO_LAST_PASSWORD_CHANGE,
             "" + System.currentTimeMillis());
+        clearCredentials(user);
         getUserDriver(dbc).writeUser(dbc, user);
+        passwordChanged(dbc, user);
 
         // fire user modified event
         Map<String, Object> eventData = new HashMap<String, Object>();
@@ -10943,7 +10956,14 @@ public final class CmsDriverManager implements I_CmsEventListener {
 
         CmsUser oldUser = readUser(dbc, user.getId());
         m_monitor.clearUserCache(oldUser);
+        if (oldUser.isEnabled() && !user.isEnabled()) {
+            clearCredentials(user);
+        }
         getUserDriver(dbc).writeUser(dbc, user);
+        if (oldUser.isEnabled() && !user.isEnabled()) {
+            OpenCms.getSessionManager().revokeSessions(user);
+            CmsSecurityIncidentLog.report("account_disabled", dbc.getRequestContext(), user.getName());
+        }
         m_monitor.flushCache(CmsMemoryMonitor.CacheType.USER_LIST);
 
         if (!dbc.getProjectId().isNullUUID()) {
@@ -12218,6 +12238,29 @@ public final class CmsDriverManager implements I_CmsEventListener {
             }
         }
         return allUsers;
+    }
+
+    private void passwordChanged(CmsDbContext dbc, CmsUser user) {
+
+        m_monitor.clearUserCache(user);
+        OpenCms.getSessionManager().revokeSessions(user);
+        if (OpenCms.getRunLevel() == OpenCms.RUNLEVEL_4_SERVLET_ACCESS) {
+            String email = user.getEmail();
+            if (CmsStringUtil.isNotEmptyOrWhitespaceOnly(email)) {
+                CmsSecurityAlerts.submit(
+                    () -> CmsSecurityAlerts.send(
+                        email,
+                        "OpenCms password changed",
+                        "Your OpenCms password was changed. If you did not make this change, contact your administrator immediately."));
+            }
+            if (OpenCms.getDefaultUsers().isUserAdmin(user.getName())
+                || m_securityManager.hasRole(dbc, user, CmsRole.ADMINISTRATOR.forOrgUnit(user.getOuFqn()))) {
+                CmsSecurityIncidentLog.report(
+                    "administrator_password_changed",
+                    dbc.getRequestContext(),
+                    user.getName());
+            }
+        }
     }
 
     /**

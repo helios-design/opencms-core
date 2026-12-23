@@ -33,6 +33,8 @@ import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsAuthentificationException;
+import org.opencms.security.CmsHeliosSecurityFilter;
+import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.security.CmsUserLog;
 import org.opencms.security.twofactor.CmsSecondFactorInfo;
 import org.opencms.security.twofactor.CmsTwoFactorAuthenticationHandler;
@@ -88,18 +90,29 @@ public class CmsSetPasswordDialog extends CmsChangePasswordDialog {
             maybeCheckSecondFactor((CmsSecondFactorInfo secondFactorInfo) -> {
                 try {
                     CmsTwoFactorAuthenticationHandler twoFactorHandler = OpenCms.getTwoFactorAuthenticationHandler();
-                    if (twoFactorHandler.needsTwoFactorAuthentication(m_user)
-                        && twoFactorHandler.hasSecondFactor(m_user)) {
-                        if (!twoFactorHandler.verifySecondFactor(m_user, secondFactorInfo)) {
+                    CmsUser latest = m_cms.readUser(m_user.getId());
+                    if (twoFactorHandler.needsTwoFactorAuthentication(latest)
+                        && twoFactorHandler.hasSecondFactor(latest)) {
+                        if (!twoFactorHandler.verifySecondFactor(latest, secondFactorInfo)) {
                             throw new CmsAuthentificationException(
                                 org.opencms.security.Messages.get().container(
                                     org.opencms.security.Messages.ERR_VERIFICATION_FAILED_1,
                                     m_user.getName()));
                         }
                     }
-                    m_cms.setPassword(m_user.getName(), password1);
+                    CmsUser current;
+                    try {
+                        current = CmsTokenValidator.consume(m_cms, m_user);
+                    } catch (org.opencms.security.CmsSecurityException e) {
+                        CmsSecurityIncidentLog.report(
+                            "invalid_reset_token",
+                            m_user.getName(),
+                            CmsHeliosSecurityFilter.clientIp(),
+                            null);
+                        throw e;
+                    }
+                    m_cms.setPassword(current.getName(), password1);
                     CmsUserLog.logPasswordChange(m_cms, m_user.getName());
-                    CmsTokenValidator.clearToken(CmsLoginUI.m_adminCms, m_user);
                     showSetPasswordSuccess();
                 } catch (CmsException e) {
                     String error = e.getLocalizedMessage(m_locale);

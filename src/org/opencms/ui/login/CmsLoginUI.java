@@ -492,7 +492,7 @@ public class CmsLoginUI extends A_CmsUI {
         try {
             CmsTokenValidator validator = new CmsTokenValidator();
             String validationResult = validator.validateToken(
-                A_CmsUI.getCmsObject(),
+                m_adminCms,
                 authToken,
                 OpenCms.getLoginManager().getTokenLifetime());
             if (validationResult == null) {
@@ -511,10 +511,14 @@ public class CmsLoginUI extends A_CmsUI {
             } else {
                 A_CmsUI.get().setError(
                     Messages.get().getBundle(A_CmsUI.get().getLocale()).key(Messages.GUI_PWCHANGE_INVALID_TOKEN_0));
-                LOG.info("Invalid authorization token: " + authToken + " / " + validationResult);
+                CmsSecurityIncidentLog.report(
+                    "invalid_reset_token",
+                    null,
+                    CmsVaadinUtils.getRequest().getRemoteAddr(),
+                    null);
             }
         } catch (Exception e) {
-            LOG.error(e.getLocalizedMessage(), e);
+            LOG.error("Unable to validate password recovery request");
         }
     }
 
