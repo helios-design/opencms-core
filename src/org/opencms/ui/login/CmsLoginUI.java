@@ -38,6 +38,7 @@ import org.opencms.main.CmsLog;
 import org.opencms.main.CmsRuntimeException;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsOrganizationalUnit;
+import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.ui.A_CmsUI;
 import org.opencms.ui.CmsVaadinErrorHandler;
 import org.opencms.ui.CmsVaadinUtils;
@@ -235,7 +236,7 @@ public class CmsLoginUI extends A_CmsUI {
         }
         CmsRequestUtil.disableCrossSiteFrameEmbedding(response);
         CmsObject cms = controller.getCmsObject();
-        if ((OpenCms.getSiteManager().getSiteCount() > 1) && !OpenCms.getSiteManager().isWorkplaceRequest(request)) {
+        if (!CmsSecurityIncidentLog.checkWorkplaceDomain(request) && (OpenCms.getSiteManager().getSiteCount() > 1)) {
             // do not send any redirects to the workplace site for security reasons
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return null;

@@ -110,6 +110,7 @@ import org.opencms.security.CmsRole;
 import org.opencms.security.CmsRoleManager;
 import org.opencms.security.CmsRoleViolationException;
 import org.opencms.security.CmsSecurityException;
+import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.security.I_CmsAuthorizationHandler;
 import org.opencms.security.I_CmsCredentialsResolver;
 import org.opencms.security.I_CmsPasswordHandler;
@@ -2263,6 +2264,9 @@ public final class OpenCmsCore {
             // instantiate GWT RPC service
             CmsGwtService rpcService = getGwtService(serviceName, servletConfig);
             // check permissions
+            if (rpcService.isWorkplaceService()) {
+                CmsSecurityIncidentLog.checkWorkplaceDomain(req);
+            }
             rpcService.checkPermissions(cms);
             String rpcContextStr = req.getHeader("X-OcmsRpcContext");
             if (rpcContextStr == null) {

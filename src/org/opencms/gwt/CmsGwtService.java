@@ -178,6 +178,12 @@ public class CmsGwtService extends RemoteServiceServlet {
             && m_perThreadBroadcastPoll.get().booleanValue();
     }
 
+    /** @return whether this RPC service belongs to the Workplace. Public services should override this. */
+    public boolean isWorkplaceService() {
+
+        return true;
+    }
+
     /**
      * @see jakarta.servlet.GenericServlet#log(java.lang.String)
      */

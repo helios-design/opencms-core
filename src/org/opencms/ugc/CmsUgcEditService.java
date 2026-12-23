@@ -128,6 +128,12 @@ public class CmsUgcEditService extends CmsGwtService implements I_CmsUgcEditServ
         return OpenCms.getLinkManager().substituteLink(getCmsObject(), path);
     }
 
+    @Override
+    public boolean isWorkplaceService() {
+
+        return false;
+    }
+
     /**
      * @see org.opencms.ugc.shared.rpc.I_CmsUgcEditService#saveContent(org.opencms.util.CmsUUID, java.util.Map)
      */

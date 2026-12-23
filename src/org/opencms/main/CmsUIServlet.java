@@ -34,6 +34,7 @@ import org.opencms.gwt.CmsGwtActionElement;
 import org.opencms.i18n.CmsMessages;
 import org.opencms.security.CmsDefaultAuthorizationHandler;
 import org.opencms.security.CmsRoleViolationException;
+import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.ui.Messages;
 import org.opencms.ui.login.CmsLoginUI;
 import org.opencms.ui.shared.CmsVaadinConstants;
@@ -337,7 +338,7 @@ public class CmsUIServlet extends VaadinServlet implements SystemMessagesProvide
         }
 
         // check if the given request matches the workplace site
-        if ((OpenCms.getSiteManager().getSites().size() > 1) && !OpenCms.getSiteManager().isWorkplaceRequest(request)) {
+        if (!CmsSecurityIncidentLog.checkWorkplaceDomain(request) && (OpenCms.getSiteManager().getSites().size() > 1)) {
 
             // do not send any redirects to the workplace site for security reasons
             response.sendError(HttpServletResponse.SC_NOT_FOUND);

@@ -27,8 +27,12 @@
 
 package org.opencms.site;
 
+import org.opencms.json.JSONObject;
 import org.opencms.main.OpenCms;
+import org.opencms.security.CmsSecurityIncidentLog;
+import org.opencms.test.I_CmsLogHandler;
 import org.opencms.test.OpenCmsTestRunner;
+import org.opencms.test.mock.CmsMockHttpServletRequest;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -157,5 +161,40 @@ public class TestCmsSiteConfiguration extends OpenCmsTestRunner {
             OpenCmsTestLogAppender.setBreakOnError(true);
         }
 
+    }
+
+    /** A forwarded Workplace request should produce one incident, only on the wrong domain. */
+    @Test
+    public void testWorkplaceDomainAudit() throws Exception {
+
+        List<String> incidents = new ArrayList<>();
+        OpenCmsTestLogAppender.setHandler(event -> {
+            if (CmsSecurityIncidentLog.class.getName().equals(event.getLoggerName())) {
+                incidents.add(event.getMessage().getFormattedMessage());
+            }
+        });
+        try {
+            CmsMockHttpServletRequest allowed = new CmsMockHttpServletRequest().withHost("http", "localhost", 8080);
+            assertTrue(CmsSecurityIncidentLog.checkWorkplaceDomain(allowed));
+            assertTrue(incidents.isEmpty());
+            CmsMockHttpServletRequest request = new CmsMockHttpServletRequest().withHost(
+                "http",
+                "foo.org",
+                80).withRemoteAddr("2001:db8::23").withHeader("X-Forwarded-For", "192.0.2.1").withMethod(
+                    "POST").withRequestUri("/workplace/dialogs;jsessionid=secret").withParameter("token", "private");
+            assertFalse(CmsSecurityIncidentLog.checkWorkplaceDomain(request));
+            assertFalse(CmsSecurityIncidentLog.checkWorkplaceDomain(request));
+            assertEquals(1, incidents.size());
+            JSONObject incident = new JSONObject(incidents.get(0));
+            assertEquals("workplace_domain_mismatch", incident.getString("event"));
+            assertEquals("foo.org", incident.getString("host"));
+            assertEquals("2001:db8::23", incident.getString("ip"));
+            assertEquals("POST", incident.getString("method"));
+            assertEquals("/workplace/dialogs", incident.getString("path"));
+            assertFalse(incidents.get(0).contains("secret"));
+            assertFalse(incidents.get(0).contains("private"));
+        } finally {
+            OpenCmsTestLogAppender.setHandler((I_CmsLogHandler)null);
+        }
     }
 }

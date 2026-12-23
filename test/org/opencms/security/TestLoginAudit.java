@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.opencms.json.JSONObject;
+import org.opencms.test.mock.CmsMockHttpServletRequest;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -85,6 +86,11 @@ public class TestLoginAudit {
                 temp.resolve("main.log").toString()));
         try (LoggerContext context = new LoggerContext("audit-test", null, config.toUri())) {
             context.start();
+            CmsMockHttpServletRequest request = new CmsMockHttpServletRequest().withHost(
+                "https",
+                "public.example",
+                443).withRemoteAddr("192.0.2.10").withRequestUri("/system/login/\"\r\nfake");
+            context.getLogger(CmsSecurityIncidentLog.class.getName()).warn(CmsSecurityIncidentLog.event(request));
             for (CmsLoginAudit audit : CmsLoginAudit.values()) {
                 String channel = audit.name().toLowerCase(java.util.Locale.ROOT);
                 var logger = context.getLogger(CmsLoginAudit.class.getName() + "." + channel);
@@ -101,7 +107,21 @@ public class TestLoginAudit {
                 assertEquals(channel, new JSONObject(line).getString("channel"));
             }
         }
+        var incidents = Files.readAllLines(temp.resolve("opencms-security-incidents.log"));
+        assertEquals(1, incidents.size());
+        assertEquals("/system/login/\"\r\nfake", new JSONObject(incidents.get(0)).getString("path"));
         assertEquals(0, Files.size(temp.resolve("main.log")));
         assertEquals(0, Files.size(temp.resolve("opencms-user.log")));
+    }
+
+    @Test
+    void workplacePaths() {
+
+        assertTrue(CmsSecurityIncidentLog.isWorkplacePath("/system/login"));
+        assertTrue(CmsSecurityIncidentLog.isWorkplacePath("/system/login/editors/"));
+        assertTrue(CmsSecurityIncidentLog.isWorkplacePath("/system/workplace/views/top_foot.jsp"));
+        assertFalse(CmsSecurityIncidentLog.isWorkplacePath("/system/workplace/resources/logo.png"));
+        assertFalse(CmsSecurityIncidentLog.isWorkplacePath("/system/login-example"));
+        assertFalse(CmsSecurityIncidentLog.isWorkplacePath("/index.html"));
     }
 }

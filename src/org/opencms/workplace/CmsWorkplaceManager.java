@@ -74,6 +74,7 @@ import org.opencms.security.CmsPermissionViolationException;
 import org.opencms.security.CmsRole;
 import org.opencms.security.CmsRoleViolationException;
 import org.opencms.security.CmsSecurityException;
+import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.security.I_CmsPrincipal;
 import org.opencms.util.CmsRfsFileViewer;
 import org.opencms.util.CmsStringUtil;
@@ -732,8 +733,8 @@ public final class CmsWorkplaceManager implements I_CmsLocaleHandler, I_CmsEvent
     public void checkWorkplaceRequest(HttpServletRequest request, CmsObject cms) {
 
         try {
-            if ((OpenCms.getSiteManager().getSites().size() > 1)
-                && !OpenCms.getSiteManager().isWorkplaceRequest(request)) {
+            if (!CmsSecurityIncidentLog.checkWorkplaceDomain(request)
+                && (OpenCms.getSiteManager().getSites().size() > 1)) {
                 // this is a multi site-configuration, but not a request to the configured Workplace site
 
                 CmsUser user = cms.getRequestContext().getCurrentUser();

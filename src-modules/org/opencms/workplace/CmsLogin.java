@@ -45,6 +45,7 @@ import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsCustomLoginException;
 import org.opencms.security.CmsOrganizationalUnit;
+import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.ui.CmsVaadinUtils;
 import org.opencms.ui.apps.CmsPageEditorConfiguration;
 import org.opencms.ui.login.CmsLoginUI;
@@ -509,8 +510,8 @@ public class CmsLogin extends CmsJspLoginBean {
      */
     public String displayDialog() throws IOException, CmsException {
 
-        if ((OpenCms.getSiteManager().getSites().size() > 1)
-            && !OpenCms.getSiteManager().isWorkplaceRequest(getRequest())) {
+        if (!CmsSecurityIncidentLog.checkWorkplaceDomain(getRequest())
+            && (OpenCms.getSiteManager().getSites().size() > 1)) {
 
             // this is a multi site-configuration, but not a request to the configured Workplace site
             // do not send any redirects to the workplace site for security reasons

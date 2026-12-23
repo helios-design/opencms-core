@@ -33,6 +33,7 @@ import org.opencms.file.CmsObject;
 import org.opencms.file.CmsResource;
 import org.opencms.file.CmsResourceFilter;
 import org.opencms.i18n.CmsMessageContainer;
+import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.site.CmsSite;
 import org.opencms.staticexport.CmsStaticExportData;
 import org.opencms.staticexport.CmsStaticExportRequest;
@@ -346,6 +347,9 @@ public class OpenCmsServlet extends HttpServlet implements I_CmsRequestHandler {
             }
 
             String path = OpenCmsCore.getPathInfo(req);
+            if (CmsSecurityIncidentLog.isWorkplacePath(path)) {
+                CmsSecurityIncidentLog.checkWorkplaceDomain(req);
+            }
             if (path.startsWith(HANDLE_BUILTIN_SERVICE)) {
                 // built-in services are for small AJAX-related functionality in the core that doesn't need to be configurable
                 String remainder = path.substring(HANDLE_BUILTIN_SERVICE.length() - 1); // we want a leading slash in remainder

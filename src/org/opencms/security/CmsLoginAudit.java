@@ -53,6 +53,19 @@ public enum CmsLoginAudit {
         m_log = CmsLog.getLog(CmsLoginAudit.class.getName() + "." + channel);
     }
 
+    static String quote(String value) {
+
+        if (value == null) {
+            return "null";
+        }
+        // Bound untrusted input before JSON escaping, without splitting surrogate pairs.
+        int end = Math.min(value.length(), 256);
+        if (end > 0 && Character.isHighSurrogate(value.charAt(end - 1))) {
+            end--;
+        }
+        return JSONObject.quote(value.substring(0, end));
+    }
+
     static String reason(CmsException failure) {
 
         String key = failure.getMessageContainer() == null ? null : failure.getMessageContainer().getKey();
@@ -74,19 +87,6 @@ public enum CmsLoginAudit {
             return "invalid_credentials";
         }
         return "login_error";
-    }
-
-    private static String quote(String value) {
-
-        if (value == null) {
-            return "null";
-        }
-        // Bound untrusted input before JSON escaping, without splitting surrogate pairs.
-        int end = Math.min(value.length(), 256);
-        if (end > 0 && Character.isHighSurrogate(value.charAt(end - 1))) {
-            end--;
-        }
-        return JSONObject.quote(value.substring(0, end));
     }
 
     /** Records a rejection before authentication, such as a missing field or inactive account. */
