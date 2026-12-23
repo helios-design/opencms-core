@@ -32,6 +32,7 @@ import org.opencms.file.CmsUser;
 import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
+import org.opencms.security.CmsHeliosSecurityFilter;
 import org.opencms.security.CmsPersistentLoginAuthorizationHandler;
 import org.opencms.security.CmsPersistentLoginTokenHandler;
 import org.opencms.util.CmsMacroResolver;
@@ -108,6 +109,8 @@ public class CmsJspLoginPersistingBean extends CmsJspLoginBean {
                 Cookie cookie = new Cookie(CmsPersistentLoginAuthorizationHandler.COOKIE_NAME, token);
                 cookie.setMaxAge((int)(m_tokenLifetime / 1000));
                 cookie.setPath(getCookiePath(true));
+                cookie.setHttpOnly(true);
+                cookie.setSecure(!CmsHeliosSecurityFilter.localHttp(getRequest()));
                 getResponse().addCookie(cookie);
                 m_isTokenSet = true;
             } catch (CmsException e) {
@@ -141,6 +144,8 @@ public class CmsJspLoginPersistingBean extends CmsJspLoginBean {
                 Cookie cookie = new Cookie(CmsPersistentLoginAuthorizationHandler.COOKIE_NAME, "");
                 cookie.setMaxAge(0);
                 cookie.setPath(getCookiePath(true));
+                cookie.setHttpOnly(true);
+                cookie.setSecure(!CmsHeliosSecurityFilter.localHttp(getRequest()));
                 getResponse().addCookie(cookie);
                 tokenHandler.invalidateToken(
                     user,

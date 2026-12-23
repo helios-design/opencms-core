@@ -236,7 +236,7 @@ public class CmsLoginUI extends A_CmsUI {
         }
         CmsRequestUtil.disableCrossSiteFrameEmbedding(response);
         CmsObject cms = controller.getCmsObject();
-        if (!CmsSecurityIncidentLog.checkWorkplaceDomain(request) && (OpenCms.getSiteManager().getSiteCount() > 1)) {
+        if (!CmsSecurityIncidentLog.permitsWorkplace(request, OpenCms.getSiteManager().getSiteCount() > 1)) {
             // do not send any redirects to the workplace site for security reasons
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return null;

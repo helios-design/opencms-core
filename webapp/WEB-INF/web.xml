@@ -18,6 +18,15 @@
         we must configure the Log4jServletContextListener and Log4jServletFilter in the deployment descriptor
         or programmatically. See http://logging.apache.org/log4j/2.x/manual/webapp.html. -->
     <filter>
+        <filter-name>HeliosSecurity</filter-name>
+        <filter-class>org.opencms.security.CmsHeliosSecurityFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>HeliosSecurity</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <filter>
         <filter-name>log4jServletFilter</filter-name>
         <filter-class>org.apache.logging.log4j.web.Log4jServletFilter</filter-class>
     </filter>
@@ -344,6 +353,11 @@
 
     <session-config>
         <session-timeout>30</session-timeout>
+        <cookie-config>
+            <http-only>true</http-only>
+            <secure>true</secure>
+        </cookie-config>
+        <tracking-mode>COOKIE</tracking-mode>
     </session-config>
 
     <welcome-file-list>

@@ -1,1 +1,3 @@
-<Context suspendWrappedResponseAfterForward="false" />
+<Context suspendWrappedResponseAfterForward="false">
+    <CookieProcessor sameSiteCookies="lax" />
+</Context>

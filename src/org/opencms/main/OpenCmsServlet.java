@@ -345,8 +345,9 @@ public class OpenCmsServlet extends HttpServlet implements I_CmsRequestHandler {
             }
 
             String path = OpenCmsCore.getPathInfo(req);
-            if (CmsSecurityIncidentLog.isWorkplacePath(path)) {
-                CmsSecurityIncidentLog.checkWorkplaceDomain(req);
+            if (CmsSecurityIncidentLog.isWorkplacePath(path) && !CmsSecurityIncidentLog.permitsWorkplace(req, false)) {
+                res.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return;
             }
             if (path.startsWith(HANDLE_BUILTIN_SERVICE)) {
                 // built-in services are for small AJAX-related functionality in the core that doesn't need to be configurable

@@ -510,8 +510,7 @@ public class CmsLogin extends CmsJspLoginBean {
      */
     public String displayDialog() throws IOException, CmsException {
 
-        if (!CmsSecurityIncidentLog.checkWorkplaceDomain(getRequest())
-            && (OpenCms.getSiteManager().getSites().size() > 1)) {
+        if (!CmsSecurityIncidentLog.permitsWorkplace(getRequest(), OpenCms.getSiteManager().getSites().size() > 1)) {
 
             // this is a multi site-configuration, but not a request to the configured Workplace site
             // do not send any redirects to the workplace site for security reasons

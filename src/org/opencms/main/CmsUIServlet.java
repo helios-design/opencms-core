@@ -313,7 +313,7 @@ public class CmsUIServlet extends VaadinServlet implements SystemMessagesProvide
     throws ServletException, IOException {
 
         CmsRequestUtil.disableCrossSiteFrameEmbedding(response);
-        if (request.getRequestURI().contains("/VAADIN")) {
+        if ("/VAADIN".equals(request.getServletPath())) {
             super.service(request, response);
             return;
         }
@@ -338,7 +338,7 @@ public class CmsUIServlet extends VaadinServlet implements SystemMessagesProvide
         }
 
         // check if the given request matches the workplace site
-        if (!CmsSecurityIncidentLog.checkWorkplaceDomain(request) && (OpenCms.getSiteManager().getSites().size() > 1)) {
+        if (!CmsSecurityIncidentLog.permitsWorkplace(request, OpenCms.getSiteManager().getSites().size() > 1)) {
 
             // do not send any redirects to the workplace site for security reasons
             response.sendError(HttpServletResponse.SC_NOT_FOUND);

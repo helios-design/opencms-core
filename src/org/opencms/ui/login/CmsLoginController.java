@@ -934,6 +934,7 @@ public class CmsLoginController {
         // ...instead we manually update the session with loginCms
         loginCms.getRequestContext().setUpdateSessionEnabled(true);
         OpenCms.getSessionManager().updateSessionInfo(loginCms, (HttpServletRequest)VaadinService.getCurrentRequest());
+        org.opencms.security.CmsHeliosSecurityFilter.markWorkplace(CmsVaadinUtils.getRequest());
 
         String storedMessage = null;
         CmsLoginMessage loginMessage = OpenCms.getLoginManager().getLoginMessage();

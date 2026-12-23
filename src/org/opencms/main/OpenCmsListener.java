@@ -28,6 +28,7 @@
 package org.opencms.main;
 
 import org.opencms.jsp.util.CmsJspElResolver;
+import org.opencms.security.CmsHeliosSecurityFilter;
 
 import java.lang.reflect.Method;
 import java.sql.Driver;
@@ -85,6 +86,10 @@ public class OpenCmsListener implements ServletContextListener, HttpSessionListe
      */
     public void contextInitialized(ServletContextEvent event) {
 
+        if (CmsHeliosSecurityFilter.localHttpEnabled()) {
+            event.getServletContext().getSessionCookieConfig().setSecure(false);
+            LOG.warn("Local development HTTP cookies enabled. Use a loopback-only connector without a reverse proxy.");
+        }
         String basePath = event.getServletContext().getRealPath("/");
         String path = basePath + "/WEB-INF/logs/startup-stacktraces.zip";
         String summaryPath = basePath + "/WEB-INF/logs/startup-summary.xml";

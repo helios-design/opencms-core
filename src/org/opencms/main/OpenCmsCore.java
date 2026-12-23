@@ -2262,8 +2262,9 @@ public final class OpenCmsCore {
             // instantiate GWT RPC service
             CmsGwtService rpcService = getGwtService(serviceName, servletConfig);
             // check permissions
-            if (rpcService.isWorkplaceService()) {
-                CmsSecurityIncidentLog.checkWorkplaceDomain(req);
+            if (rpcService.isWorkplaceService() && !CmsSecurityIncidentLog.permitsWorkplace(req, false)) {
+                res.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return;
             }
             rpcService.checkPermissions(cms);
             String rpcContextStr = req.getHeader("X-OcmsRpcContext");

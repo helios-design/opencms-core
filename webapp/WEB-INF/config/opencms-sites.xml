@@ -3,7 +3,7 @@
 
 <opencms>
 	<sites>
-		<workplace-server>http://localhost:8080</workplace-server>
+		<workplace-server>https://localhost:8443</workplace-server>
 		<default-uri>/sites/default/</default-uri>
 		<shared-folder>/shared/</shared-folder>
 		<site server="http://localhost:8080" uri="/sites/default/" position="100">
