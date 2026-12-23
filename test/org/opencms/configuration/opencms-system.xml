@@ -76,6 +76,7 @@
 		</two-factor-authentication>	
 		<helios-security>
 			<setting name="alert-recipient">test@example.invalid</setting>
+			<setting name="disclose-opencms-version">true</setting>
 			<setting name="email-alerts">false</setting>
 			<setting name="enforce-web-user-login-strength">true</setting>
 			<service-accounts>

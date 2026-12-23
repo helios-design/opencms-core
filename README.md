@@ -21,6 +21,7 @@
 - [Source branches](#source-branches)
 - [Bugs and feature requests](#bugs-and-feature-requests)
 - [Contributing](#contributing)
+- [Helios security deployment guide](README-HELIOS-SECURITY.md)
 - [Security issues](#security-issues)
 - [Creators](#creators)
 - [Copyright and license](#copyright-and-license)

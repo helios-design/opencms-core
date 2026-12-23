@@ -33,6 +33,7 @@ import org.opencms.gwt.CmsCoreService;
 import org.opencms.gwt.CmsGwtActionElement;
 import org.opencms.i18n.CmsMessages;
 import org.opencms.security.CmsDefaultAuthorizationHandler;
+import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsRoleViolationException;
 import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.ui.Messages;
@@ -320,8 +321,7 @@ public class CmsUIServlet extends VaadinServlet implements SystemMessagesProvide
         // check to OpenCms runlevel
         int runlevel = OpenCmsCore.getInstance().getRunLevel();
 
-        // write OpenCms server identification in the response header
-        response.setHeader(CmsRequestUtil.HEADER_SERVER, OpenCmsCore.getInstance().getSystemInfo().getVersion());
+        CmsHeliosSecurity.get().applyServerHeader(response);
 
         if (runlevel != OpenCms.RUNLEVEL_4_SERVLET_ACCESS) {
             // not the "normal" servlet runlevel

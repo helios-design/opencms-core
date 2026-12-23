@@ -27,16 +27,22 @@
 
 package org.opencms.security;
 
+import org.opencms.main.OpenCms;
+import org.opencms.util.CmsRequestUtil;
+
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+
+import jakarta.servlet.http.HttpServletResponse;
 
 /** Application-scoped policy loaded with the OpenCms system configuration. */
 public final class CmsHeliosSecurity {
 
     private static volatile CmsHeliosSecurity current = new CmsHeliosSecurity(Map.of(), Path.of("."));
 
+    private final boolean discloseOpenCmsVersion;
     private final boolean enforceWebUserLoginStrength;
     final boolean strict;
     final boolean email;
@@ -51,6 +57,7 @@ public final class CmsHeliosSecurity {
 
     CmsHeliosSecurity(Map<String, String> values, Path config) {
 
+        discloseOpenCmsVersion = flag(values, "disclose-opencms-version", false);
         enforceWebUserLoginStrength = flag(values, "enforce-web-user-login-strength", false);
         strict = flag(values, "strict-workplace", true);
         email = flag(values, "email-alerts", true);
@@ -118,6 +125,14 @@ public final class CmsHeliosSecurity {
             throw new IllegalArgumentException("Invalid " + key);
         }
         return n;
+    }
+
+    /** Only advertise OpenCms when explicitly enabled. Leave other server headers untouched. */
+    public void applyServerHeader(HttpServletResponse response) {
+
+        if (discloseOpenCmsVersion) {
+            response.setHeader(CmsRequestUtil.HEADER_SERVER, OpenCms.getSystemInfo().getVersion());
+        }
     }
 
     /** Whether web users must meet the Workplace password policy when signing in. */

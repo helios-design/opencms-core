@@ -58,6 +58,7 @@
             <tokenLifetime>30m</tokenLifetime>
         </loginmanager>
         <helios-security>
+            <setting name="disclose-opencms-version">false</setting>
             <!-- Workplace strength checks always apply at login except for the root Admin. -->
             <setting name="enforce-web-user-login-strength">false</setting>
             <setting name="strict-workplace">true</setting>

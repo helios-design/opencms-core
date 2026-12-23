@@ -37,6 +37,7 @@ import org.opencms.main.CmsSessionInfo;
 import org.opencms.main.OpenCms;
 import org.opencms.test.OpenCmsTestRunner;
 import org.opencms.test.mock.CmsMockHttpServletRequest;
+import org.opencms.test.mock.CmsMockHttpServletResponse;
 import org.opencms.ui.login.CmsTokenValidator;
 
 import java.nio.file.Files;
@@ -353,6 +354,20 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
         account.setServiceAccount(false);
         admin.writeUser(account);
         assertFalse(admin.readUser(name).isServiceAccount());
+    }
+
+    @Test
+    public void testVersionDisclosure(@TempDir Path temp) {
+
+        var response = new CmsMockHttpServletResponse();
+        new CmsHeliosSecurity(Map.of(), temp).applyServerHeader(response);
+        assertNull(response.getHeader("Server"));
+        response.setHeader("Server", "Frontend");
+        String key = "disclose-opencms-version";
+        new CmsHeliosSecurity(Map.of(key, "false"), temp).applyServerHeader(response);
+        assertEquals("Frontend", response.getHeader("Server"));
+        new CmsHeliosSecurity(Map.of(key, "true"), temp).applyServerHeader(response);
+        assertEquals(OpenCms.getSystemInfo().getVersion(), response.getHeader("Server"));
     }
 
     @Test

@@ -33,6 +33,7 @@ import org.opencms.file.CmsObject;
 import org.opencms.file.CmsResource;
 import org.opencms.file.CmsResourceFilter;
 import org.opencms.i18n.CmsMessageContainer;
+import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.site.CmsSite;
 import org.opencms.staticexport.CmsStaticExportData;
@@ -327,8 +328,7 @@ public class OpenCmsServlet extends HttpServlet implements I_CmsRequestHandler {
             // check to OpenCms runlevel
             int runlevel = OpenCmsCore.getInstance().getRunLevel();
 
-            // write OpenCms server identification in the response header
-            res.setHeader(CmsRequestUtil.HEADER_SERVER, OpenCmsCore.getInstance().getSystemInfo().getVersion());
+            CmsHeliosSecurity.get().applyServerHeader(res);
 
             if (runlevel != OpenCms.RUNLEVEL_4_SERVLET_ACCESS) {
                 // not the "normal" servlet runlevel
