@@ -6165,11 +6165,15 @@ public final class CmsDriverManager implements I_CmsEventListener {
             int changes = CmsUser.FLAG_LAST_LOGIN;
 
             // check if we need to update the password
-            if (!OpenCms.getPasswordHandler().checkPassword(password, newUser.getPassword(), false)
-                && OpenCms.getPasswordHandler().checkPassword(password, newUser.getPassword(), true)) {
-                // the password does not check with the current hash algorithm but with the fall back, update the password
-                getUserDriver(dbc).writePassword(dbc, userName, password, password);
-                changes = changes | CmsUser.FLAG_CORE_DATA;
+            try {
+                if (!OpenCms.getPasswordHandler().checkPassword(password, newUser.getPassword(), false)
+                    && OpenCms.getPasswordHandler().checkPassword(password, newUser.getPassword(), true)) {
+                    // the password does not check with the current hash algorithm but with the fall back, update the password
+                    getUserDriver(dbc).writePassword(dbc, userName, password, password);
+                    changes = changes | CmsUser.FLAG_CORE_DATA;
+                }
+            } catch (org.opencms.security.CmsDefaultPasswordHandler.HashCapacityException busy) {
+                // Initial verification succeeded. Defer the optional password hash upgrade.
             }
 
             // update cache

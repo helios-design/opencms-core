@@ -53,6 +53,17 @@ import com.lambdaworks.crypto.SCryptUtil;
 public class CmsDefaultPasswordHandler
 implements I_CmsPasswordHandler, I_CmsPasswordSecurityEvaluator, I_CmsPasswordGenerator {
 
+    /** Distinguish temporary capacity limits from an incorrect password in the boolean verification API. */
+    public static final class HashCapacityException extends IllegalStateException {
+
+        private static final long serialVersionUID = 1L;
+
+        private HashCapacityException(CmsPasswordEncryptionException cause) {
+
+            super(cause);
+        }
+    }
+
     /** Parameter for SCrypt fall back. */
     public static String PARAM_SCRYPT_FALLBACK = "scrypt.fallback";
 
@@ -119,7 +130,14 @@ implements I_CmsPasswordHandler, I_CmsPasswordSecurityEvaluator, I_CmsPasswordGe
             success = plainPassword.equals(digestedPassword);
         } else if (DIGEST_TYPE_SCRYPT.equals(m_digestType)) {
             try {
-                success = SCryptUtil.check(plainPassword, digestedPassword);
+                var permit = CmsHeliosSecurity.acquireHash();
+                try {
+                    success = SCryptUtil.check(plainPassword, digestedPassword);
+                } finally {
+                    permit.release();
+                }
+            } catch (CmsPasswordEncryptionException e) {
+                throw new HashCapacityException(e);
             } catch (IllegalArgumentException e) {
                 // hashed valued not right, check if we want to fall back to MD5
                 if (useFallback) {
@@ -165,7 +183,12 @@ implements I_CmsPasswordHandler, I_CmsPasswordSecurityEvaluator, I_CmsPasswordGe
 
             } else if (DIGEST_TYPE_SCRYPT.equals(digestType.toLowerCase())) {
 
-                result = SCryptUtil.scrypt(password, m_scryptN, m_scryptR, m_scryptP);
+                var permit = CmsHeliosSecurity.acquireHash();
+                try {
+                    result = SCryptUtil.scrypt(password, m_scryptN, m_scryptR, m_scryptP);
+                } finally {
+                    permit.release();
+                }
             } else if (DIGEST_TYPE_SSHA.equals(digestType.toLowerCase())) {
 
                 byte[] salt = new byte[4];

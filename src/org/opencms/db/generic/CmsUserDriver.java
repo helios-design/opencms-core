@@ -66,6 +66,7 @@ import org.opencms.relations.CmsRelation;
 import org.opencms.relations.CmsRelationFilter;
 import org.opencms.relations.CmsRelationType;
 import org.opencms.security.CmsAccessControlEntry;
+import org.opencms.security.CmsDefaultPasswordHandler;
 import org.opencms.security.CmsOrganizationalUnit;
 import org.opencms.security.CmsPasswordEncryptionException;
 import org.opencms.security.CmsRole;
@@ -1468,7 +1469,13 @@ public class CmsUserDriver implements I_CmsUserDriver {
             if (res.next()) {
                 user = internalCreateUser(dbc, res);
                 // validate the password stored for the user
-                success = OpenCms.getPasswordHandler().checkPassword(password, user.getPassword(), true);
+                try {
+                    success = OpenCms.getPasswordHandler().checkPassword(password, user.getPassword(), true);
+                } catch (CmsDefaultPasswordHandler.HashCapacityException busy) {
+                    throw new CmsDataAccessException(
+                        org.opencms.security.Messages.get().container(org.opencms.security.Messages.ERR_AUTH_BUSY_0),
+                        busy);
+                }
 
                 while (res.next()) {
                     // do nothing only move through all rows because of mssql odbc driver
