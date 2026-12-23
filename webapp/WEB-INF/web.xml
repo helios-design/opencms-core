@@ -408,15 +408,12 @@
         <url-pattern>/cmisatom/*</url-pattern>
     </servlet-mapping>
 -->
-    <!-- *************************** WebDAV configuration ******************************** -->
-    
+    <!-- WebDAV is disabled by default. To enable it, uncomment both the servlet and its mapping. -->
+    <!--
     <servlet>
-        <description>
-        New  webdav servlet implementation.
-        </description>
         <servlet-name>DavServlet</servlet-name>
         <servlet-class>org.opencms.webdav.CmsJackrabbitWebdavServlet</servlet-class>
-       <init-param>
+        <init-param>
             <param-name>repository</param-name>
             <param-value>webdav_root</param-value>
         </init-param>
@@ -427,5 +424,6 @@
         <servlet-name>DavServlet</servlet-name>
         <url-pattern>/webdav/*</url-pattern>
     </servlet-mapping>
+    -->
 
 </web-app>
