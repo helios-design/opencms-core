@@ -1,0 +1,172 @@
+# Enable and verify Helios security features
+
+Use this checklist for OpenCms 22 on Apache HTTP Server and Tomcat. The examples assume Apache terminates HTTPS on port 443, Tomcat runs on the same machine and OpenCms is deployed at `/opencms`. Substitute your own domains, paths, networks and mail addresses.
+
+**Before rollout** back up the deployed configuration and keep console access to Tomcat. Test in staging first. Verify the client address and HTTPS detection before enabling IP restrictions. Keep a working administrator session open while testing a second browser.
+
+Paths below are relative to the deployed web application. Source templates are under [webapp](webapp/). Keep environment-specific values in your deployment configuration so a WAR replacement does not erase them. Edit existing settings in [WEB-INF/config/opencms-system.xml](webapp/WEB-INF/config/opencms-system.xml) under `<opencms><system><helios-security>`. Put ordinary settings before the optional `<service-accounts>` block. Restart each Tomcat instance after changing XML, bindings or blocklist files. Reload Apache after checking its configuration with `apachectl configtest`.
+
+## OpenCms version disclosure
+
+**Off by default**, including when the setting is absent. Both website and Workplace servlets omit the OpenCms version from the HTTP `Server` header.
+
+```xml
+<setting name="disclose-opencms-version">false</setting>
+```
+
+For temporary diagnostics, change the value to `true`, restart and revert after testing. Check both endpoints with GET requests, adjusting paths for your deployment.
+
+```sh
+curl -sS -D - -o /dev/null https://www.example.org/opencms/opencms/
+curl -sS -D - -o /dev/null https://workplace.example.org/opencms/workplace/
+```
+
+Use URLs served by OpenCms. Inspect the final response if redirected. Neither response should identify the OpenCms version. Apache or Tomcat can supply their own `Server` value. Compare with the local backend if results differ. This switch only controls the application header.
+
+## 1. Trusted proxy IP detection
+
+**Container configuration required behind a proxy.** For a single Apache edge proxy with no upstream load balancer, enable `mod_proxy`, `mod_proxy_http`, `mod_headers` and TLS. Add these directives inside the existing HTTPS virtual host for each proxied domain. Adapt existing proxy mappings in place.
+
+```apache
+ProxyRequests Off
+ProxyPreserveHost On
+ProxyAddHeaders On
+RequestHeader unset X-Forwarded-For
+RequestHeader set X-Forwarded-Proto "https"
+ProxyPass        /opencms/ http://127.0.0.1:8080/opencms/
+ProxyPassReverse /opencms/ http://127.0.0.1:8080/opencms/
+```
+
+Apache replaces untrusted client forwarding information and supplies the connecting address. For a CDN or multi-hop deployment, establish the trusted client address at the edge first. See [Apache proxy headers](https://httpd.apache.org/docs/2.4/mod/mod_proxy.html#x-headers).
+
+In `$CATALINA_BASE/conf/server.xml`, bind the existing backend HTTP Connector to `address="127.0.0.1"`. Add this Valve inside the existing Engine. Use a Tomcat release supporting CIDR syntax, as described in the [Tomcat Remote IP Valve reference](https://tomcat.apache.org/tomcat-11.0-doc/config/valve.html#Remote_IP_Valve).
+
+```xml
+<Valve className="org.apache.catalina.valves.RemoteIpValve"
+       internalProxies="127.0.0.1/32"
+       remoteIpHeader="X-Forwarded-For"
+       protocolHeader="X-Forwarded-Proto"
+       protocolHeaderHttpsValue="https"
+       httpsServerPort="443" />
+```
+
+For separate hosts, restrict the connector by firewall to the exact Apache host, trust only its address and protect the backend transport. Verify that a test login from a known external address logs that address. Stop before enabling the allowlist if every request appears local.
+
+## 2. Workplace HTTPS and domain enforcement
+
+**On by default.** Install a valid certificate on Apache, redirect HTTP to HTTPS and restrict the virtual host to the intended hostname. In [opencms-sites.xml](webapp/WEB-INF/config/opencms-sites.xml), set the Workplace server under `<sites>` to the external origin, including any nonstandard port.
+
+```xml
+<workplace-server>https://workplace.example.org</workplace-server>
+```
+
+Keep `strict-workplace` set to `true`. Leave `-Dopencms.helios.localHttp=true` unset in production. Test sign-in over HTTPS, then check that the Workplace path on a public website domain returns 404. If the correct origin also returns 404, verify the host, scheme and port seen by Tomcat and inspect the incident log. See [local development instructions](HELIOS-SECURITY.md#local-development-over-http).
+
+## 3. Secure session cookies
+
+**On by default.** Preserve the shipped cookie settings in [web.xml](webapp/WEB-INF/web.xml) and the [Tomcat context](webapp/META-INF/context.xml). For an existing deployment, merge these into the existing elements.
+
+```xml
+<!-- Inside session-config in WEB-INF/web.xml -->
+<cookie-config>
+    <http-only>true</http-only>
+    <secure>true</secure>
+</cookie-config>
+<tracking-mode>COOKIE</tracking-mode>
+```
+
+```xml
+<!-- Inside Context in the effective Tomcat context descriptor -->
+<CookieProcessor sameSiteCookies="lax" />
+```
+
+Check any external context descriptor under `$CATALINA_BASE/conf/Catalina/localhost/`. In browser developer tools, inspect the session cookie after a fresh login. Confirm Secure, HttpOnly and SameSite=Lax, then test logout and any embedded editor or sign-in integration. Use HTTPS for web users too. See [Tomcat Cookie Processor](https://tomcat.apache.org/tomcat-11.0-doc/config/cookie-processor.html).
+
+## 4. Security logs and retention
+
+**Enabled by default.** Deploy [log4j2.xml](webapp/WEB-INF/classes/log4j2.xml). The following files appear on the first corresponding event in `WEB-INF/logs/` or the folder specified by `-Dopencms.logfolder=/var/log/opencms/`.
+
+| File | Verification |
+| --- | --- |
+| `opencms-workplace-login.log` | Sign in with a test editor and check the outcome and client IP. |
+| `opencms-web-login.log` | Perform a test website login through the OpenCms login bean. |
+| `opencms-security-incidents.log` | Request the Workplace on a non-Workplace domain. |
+
+If using an external directory, create it before startup, grant the Tomcat service user write access and restrict readers to authorized operators. On Unix, a directory mode of 0750 and a service umask of 0027 are a starting point. Verify effective permissions on both active and rotated files. Prevent HTTP access. Each log rotates at 100 MB with up to 20 compressed archives. Set monitoring and retention for your storage budget and policy. Keep secrets and session cookies out of forwarded logs.
+
+## 5. Security email notifications
+
+**Enabled by default, SMTP required.** Replace the sample `<mail>` section under `<system>` with your approved SMTP relay and sender. This example assumes a local relay accepting messages from Tomcat.
+
+```xml
+<mail>
+    <mailfrom>opencms@example.org</mailfrom>
+    <mailhost name="127.0.0.1" port="25" protocol="smtp" />
+</mail>
+```
+
+For a remote relay use its required transport, such as `security="SSL"` on port 465 for implicit TLS. Provision any required credentials through protected deployment configuration. Remove unused sample hosts. In `<helios-security>`, review the shipped defaults.
+
+```xml
+<setting name="email-alerts">true</setting>
+<setting name="alert-recipient">opsec@heliosdesign.co.za</setting>
+<setting name="alert-interval-minutes">15</setting>
+```
+
+Use a test mailbox in staging. Trigger one Workplace domain denial, confirm the incident file entry and check delivery. Repeated events of the same type are throttled per JVM. Check application logs for delivery or queue errors. Restore the intended production recipient before rollout.
+
+## 6. Workplace IP allowlist
+
+**Off by default.** Edit [helios-workplace-allowlist.xml](webapp/WEB-INF/config/helios-workplace-allowlist.xml) first. Use the actual public office or VPN exit addresses seen in the audit logs. Replace these documentation-only examples.
+
+```xml
+<workplace-allowlist>
+    <allow>192.0.2.10</allow>
+    <allow>198.51.100.0/24</allow>
+    <allow>2001:db8:1234::/48</allow>
+</workplace-allowlist>
+```
+
+Include your own management address and an emergency access route. The template contains only loopback addresses. Empty or malformed enabled lists prevent policy startup. Then enable the setting.
+
+```xml
+<setting name="workplace-allowlist">true</setting>
+```
+
+Confirm access from an allowed network and a 404 with a `workplace_ip_denied` event from another network. To recover from lockout, set the value to `false` on disk and restart Tomcat.
+
+## 7. Service accounts
+
+**No Java callers are authorized by default.** In Accounts, create or edit an enabled user, open Authentication and select **Service account**. Review its roles and groups. Conversion revokes sessions and tokens and stops password sign-in. Coordinate deployment with any library that previously used a password.
+
+For direct Java initialization, put the binding inside the existing `<helios-security>` section after the settings. Replace the sample identity and class with your own.
+
+```xml
+<service-accounts>
+    <service-account class="com.dlapiper.africa.CmsReader" user="africa-manager" />
+</service-accounts>
+```
+
+Deploy the caller in the OpenCms web application class loader and call `OpenCms.initServiceCmsObject()` directly from that class. Verify the returned user, project and permissions. Confirm a browser login fails and creates an incident. Scheduled jobs can use the context supplied by the scheduler. See the [Java example and account lifecycle](HELIOS-SECURITY.md#service-accounts).
+
+## 8. Compromised password blocklist
+
+**Off by default.** Obtain a maintained list of SHA-256 digests of UTF-8 passwords. Use one 64-character hexadecimal digest per line with no prefixes, counts or comments. A SHA-1 list is incompatible. Store the nonempty file outside the web root, readable by Tomcat and writable only by trusted administrators.
+
+Uncomment and edit the parameter inside the existing `<passwordhandler class="org.opencms.security.CmsHeliosPasswordHandler">` element in `opencms-system.xml`.
+
+```xml
+<param name="helios.blocklistFile">/etc/opencms/passwords.sha256</param>
+```
+
+Validate file format and memory use in staging. The handler loads the list into memory and rejects unreadable, malformed or empty files at startup. Test with a disposable password that otherwise meets policy and whose digest is in the test list. Confirm a different compliant password succeeds. Replace the file atomically and restart on updates. Remove the parameter and restart to disable it.
+
+## 9. Web-user password strength at login
+
+**Off by default for web users.** Arrange a website password reset process before enabling this. Existing weak passwords will fail at the next login. The Workplace recovery form excludes web users.
+
+```xml
+<setting name="enforce-web-user-login-strength">true</setting>
+```
+
+Test with separate web accounts using a known weak legacy password and a compliant password. Expect only the compliant login to succeed. Change the setting back to `false` and restart to restore the previous login behavior. Workplace enforcement, the root Admin login exception and password creation rules are independent of this setting.
