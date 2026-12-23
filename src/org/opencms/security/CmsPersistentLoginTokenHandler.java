@@ -159,7 +159,7 @@ public class CmsPersistentLoginTokenHandler {
             try {
                 return new String(Hex.decodeHex(nameHex.toCharArray()), "UTF-8");
             } catch (Exception e) {
-                LOG.warn(e.getLocalizedMessage(), e);
+                LOG.warn("Malformed persistent login credential");
                 return null;
             }
         }
@@ -235,7 +235,6 @@ public class CmsPersistentLoginTokenHandler {
         String value = "" + (System.currentTimeMillis() + m_lifetime);
         user.getAdditionalInfo().put(addInfoKey, value);
         removeExpiredTokens(user, System.currentTimeMillis());
-        LOG.info("Generated token for user " + user.getName() + " using key " + key);
         m_adminCms.writeUser(user);
 
         return token;
@@ -316,25 +315,26 @@ public class CmsPersistentLoginTokenHandler {
         }
         Token token = new Token(tokenString);
         if (!token.isValid()) {
-            LOG.warn("Invalid token: " + tokenString);
+            CmsSecurityIncidentLog.report("invalid_login_token", null, CmsHeliosSecurityFilter.clientIp(), null);
             return null;
         }
         String name = token.getName();
-        String key = token.getKey();
-        String logContext = "[user=" + name + ",key=" + key + "] ";
         try {
             CmsUser user = m_adminCms.readUser(name);
             String infoKey = token.getAdditionalInfoKey();
             String addInfoValue = (String)user.getAdditionalInfo().get(infoKey);
-            logContext = logContext + "[value=" + addInfoValue + "]";
-            if (addInfoValue == null) {
-                LOG.warn(logContext + " no matching additional info value found");
+            if (addInfoValue == null || !user.isEnabled()) {
+                CmsSecurityIncidentLog.report("invalid_login_token", null, CmsHeliosSecurityFilter.clientIp(), null);
                 return null;
             }
             try {
                 long expirationDate = Long.parseLong(addInfoValue);
                 if (System.currentTimeMillis() > expirationDate) {
-                    LOG.warn(logContext + "Login token expired");
+                    CmsSecurityIncidentLog.report(
+                        "expired_login_token",
+                        null,
+                        CmsHeliosSecurityFilter.clientIp(),
+                        null);
                     user.getAdditionalInfo().remove(infoKey);
                     try {
                         m_adminCms.writeUser(user);
@@ -344,12 +344,12 @@ public class CmsPersistentLoginTokenHandler {
                     return null;
                 }
             } catch (NumberFormatException e) {
-                LOG.warn(logContext + "Invalid format for login token additional info");
+                CmsSecurityIncidentLog.report("invalid_login_token", null, CmsHeliosSecurityFilter.clientIp(), null);
                 return null;
             }
             return user;
         } catch (Exception e) {
-            LOG.warn(logContext + "error validating token", e);
+            CmsSecurityIncidentLog.report("invalid_login_token", null, CmsHeliosSecurityFilter.clientIp(), null);
             return null;
         }
     }
