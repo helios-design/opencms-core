@@ -33,6 +33,7 @@ import org.opencms.file.types.CmsResourceTypePlain;
 import org.opencms.lock.CmsLockType;
 import org.opencms.main.OpenCms;
 import org.opencms.relations.CmsCategoryService;
+import org.opencms.security.CmsSecurityException;
 import org.opencms.test.OpenCmsTestResourceConfigurableFilter;
 import org.opencms.test.OpenCmsTestResourceFilter;
 import org.opencms.test.OpenCmsTestRunner;
@@ -40,6 +41,7 @@ import org.opencms.test.OpenCmsTestRunner;
 import java.util.Iterator;
 import java.util.List;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -110,7 +112,7 @@ public class TestCopy extends OpenCmsTestRunner {
     }
 
     /**
-     * Tests the "copy a folder as new" operation.<p>
+     * Tests copying a folder containing JSPs as new resources.<p>
      *
      * @throws Exception if the test fails
      */
@@ -126,10 +128,22 @@ public class TestCopy extends OpenCmsTestRunner {
 
         String source = "/folder2/";
         String destination = "/folder2_copy/";
+        String jsp = "subfolder21/subsubfolder211/jsp1.jsp";
+
+        // Check the JSP directly so a denied recursive copy leaves no partial folder.
+        String deniedCopy = "/folder2/denied-copy.jsp";
+        Assertions.assertThrows(
+            CmsSecurityException.class,
+            () -> cms.copyResource(source + jsp, deniedCopy, CmsResource.COPY_AS_NEW));
+
+        cms.loginUser("Admin", "admin");
+        cms.getRequestContext().setCurrentProject(cms.readProject("testproject"));
+        assertFalse(cms.existsResource(deniedCopy));
         long timestamp = System.currentTimeMillis();
 
         storeResources(cms, source);
         cms.copyResource(source, destination, CmsResource.COPY_AS_NEW);
+        assertTrue(cms.existsResource(destination + jsp));
 
         List subresources;
         Iterator i;
