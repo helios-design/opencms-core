@@ -338,7 +338,7 @@ public class CmsDefaultAuthorizationHandler extends A_CmsAuthorizationHandler {
         }
         try {
             CmsObject cms = OpenCms.initCmsObject(OpenCms.getDefaultUsers().getUserGuest());
-            if (OpenCms.getSystemInfo().getHttpAuthenticationSettings().getBrowserBasedAuthenticationMechanism() == null) {
+            if (!OpenCms.getSystemInfo().getHttpAuthenticationSettings().useBrowserBasedHttpAuthentication()) {
                 // browser base authorization is not enabled, return Guest user CmsObject
                 if (LOG.isDebugEnabled()) {
                     LOG.debug("Browser based authorization not enabled.");

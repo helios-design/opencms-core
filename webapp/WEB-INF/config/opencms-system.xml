@@ -90,7 +90,7 @@
             <maxkeys>5000</maxkeys>
         </flexcache>
         <http-authentication>
-            <browser-based>true</browser-based>
+            <browser-based>false</browser-based>
         </http-authentication>
         <resultcache>
             <keygenerator>org.opencms.db.CmsCacheKey</keygenerator>

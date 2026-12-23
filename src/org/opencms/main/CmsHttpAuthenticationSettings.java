@@ -69,7 +69,7 @@ public class CmsHttpAuthenticationSettings {
     public CmsHttpAuthenticationSettings() {
 
         super();
-        m_useBrowserBasedHttpAuthentication = true;
+        m_useBrowserBasedHttpAuthentication = false;
         m_browserBasedAuthenticationMechanism = null;
         m_formBasedHttpAuthenticationUri = null;
     }
