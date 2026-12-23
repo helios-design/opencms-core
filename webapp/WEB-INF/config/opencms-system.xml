@@ -37,11 +37,19 @@
             <requesthandler class="org.opencms.main.CmsStaticResourceHandler" />
             <requesthandler class="org.opencms.main.OpenCmsSpellcheckHandler" />
         </requesthandlers>
-        <passwordhandler class="org.opencms.security.CmsDefaultPasswordHandler">
+        <passwordhandler class="org.opencms.security.CmsHeliosPasswordHandler">
             <encoding>UTF-8</encoding>
             <digest-type>scrypt</digest-type>
             <param name="compatibility.convert.digestencoding">false</param>
             <param name="scrypt.settings">16384,8,1</param>
+            <param name="helios.minLength">15</param>
+            <param name="helios.maxLength">128</param>
+            <param name="helios.minSpecial">1</param>
+            <!-- Minimum zxcvbn score (0-4). One punctuation mark or symbol is always required. -->
+            <param name="helios.minScore">3</param>
+            <!-- Optional local file, one SHA-256 hex digest of a UTF-8 password per line.
+            <param name="helios.blocklistFile">/absolute/path/to/passwords.sha256</param>
+            -->
         </passwordhandler>
         <validationhandler class="org.opencms.security.CmsDefaultValidationHandler" />
         <loginmanager>

@@ -167,6 +167,12 @@ public final class Messages extends A_CmsMessageBundle {
     public static final String GUI_ORGUNIT_DISPLAY_NAME_2 = "GUI_ORGUNIT_DISPLAY_NAME_2";
 
     /** Message constant for key in the resource bundle. */
+    public static final String GUI_HELIOS_PASSWORD_HINT_3 = "GUI_HELIOS_PASSWORD_HINT_3";
+
+    /** Message constant for key in the resource bundle. */
+    public static final String ERR_HELIOS_PASSWORD_WEAK_0 = "ERR_HELIOS_PASSWORD_WEAK_0";
+
+    /** Message constant for key in the resource bundle. */
     public static final String GUI_PASSWORD_SECURITY_HINT_1 = "GUI_PASSWORD_SECURITY_HINT_1";
 
     /** Message constant for key in the resource bundle. */

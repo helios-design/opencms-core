@@ -259,7 +259,7 @@ public class CmsChangePasswordDialog extends CmsBasicDialog {
 
         I_CmsPasswordHandler handler = OpenCms.getPasswordHandler();
         try {
-            handler.validatePassword(password);
+            handler.validatePassword(password, m_user.getName());
             if (handler instanceof I_CmsPasswordSecurityEvaluator) {
                 SecurityLevel level = ((I_CmsPasswordSecurityEvaluator)handler).evaluatePasswordSecurity(password);
                 m_form.setErrorPassword1(null, OpenCmsTheme.SECURITY + "-" + level.name());
@@ -358,7 +358,7 @@ public class CmsChangePasswordDialog extends CmsBasicDialog {
         }
         showPasswordMatchError(false);
         try {
-            OpenCms.getPasswordHandler().validatePassword(password1);
+            OpenCms.getPasswordHandler().validatePassword(password1, m_user.getName());
             m_form.getPassword1Field().setComponentError(null);
             return true;
         } catch (CmsException e) {

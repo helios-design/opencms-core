@@ -143,4 +143,16 @@ public interface I_CmsPasswordHandler extends I_CmsConfigurationParameterHandler
      * @throws CmsSecurityException if validation of the password failed
      */
     void validatePassword(String password) throws CmsSecurityException;
+
+    /**
+     * Checks a new password when the target account is known.
+     *
+     * @param password the proposed password
+     * @param username the target account name, optionally including its organizational unit
+     * @throws CmsSecurityException if the password is invalid
+     */
+    default void validatePassword(String password, String username) throws CmsSecurityException {
+
+        validatePassword(password);
+    }
 }

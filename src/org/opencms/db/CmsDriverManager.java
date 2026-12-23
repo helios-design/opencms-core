@@ -2547,7 +2547,7 @@ public final class CmsDriverManager implements I_CmsEventListener {
         // check the ou
         CmsOrganizationalUnit ou = readOrganizationalUnit(dbc, CmsOrganizationalUnit.getParentFqn(name));
         // check the password
-        validatePassword(password);
+        OpenCms.getPasswordHandler().validatePassword(password, name);
 
         Map<String, Object> info = new HashMap<String, Object>();
         if (additionalInfos != null) {
@@ -9136,7 +9136,7 @@ public final class CmsDriverManager implements I_CmsEventListener {
             CmsUser user = null;
 
             if (dbc.getRequestContext().getAttribute(CmsUserDriver.REQ_ATTR_DONT_DIGEST_PASSWORD) == null) {
-                validatePassword(newPassword);
+                OpenCms.getPasswordHandler().validatePassword(newPassword, username);
             }
 
             // read the user as a system user to verify that the specified old password is correct
@@ -9648,7 +9648,7 @@ public final class CmsDriverManager implements I_CmsEventListener {
     throws CmsException, CmsIllegalArgumentException {
 
         if (dbc.getRequestContext().getAttribute(CmsUserDriver.REQ_ATTR_DONT_DIGEST_PASSWORD) == null) {
-            validatePassword(newPassword);
+            OpenCms.getPasswordHandler().validatePassword(newPassword, username);
         }
 
         // read the user as a system user to verify that the specified old password is correct

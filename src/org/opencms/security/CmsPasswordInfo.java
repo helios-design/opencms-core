@@ -165,7 +165,7 @@ public class CmsPasswordInfo {
             return;
         }
         try {
-            OpenCms.getPasswordHandler().validatePassword(newPwd);
+            OpenCms.getPasswordHandler().validatePassword(newPwd, m_userName);
         } catch (CmsSecurityException e) {
             throw new CmsIllegalArgumentException(Messages.get().container(Messages.ERR_INVALID_NEWPWD_0), e);
         }

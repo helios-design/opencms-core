@@ -1041,7 +1041,7 @@ public class CmsUserEditDialog extends CmsBasicDialog implements I_CmsPasswordFe
 
         I_CmsPasswordHandler handler = OpenCms.getPasswordHandler();
         try {
-            handler.validatePassword(password);
+            handler.validatePassword(password, isNewUser() ? m_loginname.getValue() : m_user.getName());
             if (handler instanceof I_CmsPasswordSecurityEvaluator) {
                 SecurityLevel level = ((I_CmsPasswordSecurityEvaluator)handler).evaluatePasswordSecurity(password);
                 m_pw.setErrorPassword1(null, OpenCmsTheme.SECURITY + "-" + level.name());

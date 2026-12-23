@@ -793,7 +793,7 @@ public class CmsUser extends CmsPrincipal implements Cloneable {
     public void setPassword(String value) {
 
         try {
-            OpenCms.getPasswordHandler().validatePassword(value);
+            OpenCms.getPasswordHandler().validatePassword(value, getName());
         } catch (CmsSecurityException e) {
             throw new CmsIllegalArgumentException(e.getMessageContainer());
         }
