@@ -57,6 +57,11 @@
 		      <group>TwoFactorAuthentication</group>
 		  </include-users>
 		</two-factor-authentication>
+		<helios-security>
+			<service-accounts>
+				<service-account class="org.opencms.security.TestHeliosSecurity" user="readerJob" />
+			</service-accounts>
+		</helios-security>
 		<sax-impl-system-properties>false</sax-impl-system-properties>
 		<runtimeproperties>
 			<param name="compatibility.support.oldlocales">false</param>

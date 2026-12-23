@@ -228,6 +228,13 @@ public class CmsPersistentLoginTokenHandler {
     public String createToken(CmsObject cms) throws CmsException {
 
         CmsUser user = cms.getRequestContext().getCurrentUser();
+        if (user.isServiceAccount()) {
+            throw new CmsSecurityException(
+                Messages.get().container(
+                    Messages.ERR_LOGIN_FAILED_DISABLED_2,
+                    user.getName(),
+                    cms.getRequestContext().getRemoteAddress()));
+        }
         String key = RandomStringUtils.randomAlphanumeric(16);
         Token tokenObj = new Token(user.getName(), key);
         String token = tokenObj.encode();
@@ -323,6 +330,14 @@ public class CmsPersistentLoginTokenHandler {
             CmsUser user = m_adminCms.readUser(name);
             String infoKey = token.getAdditionalInfoKey();
             String addInfoValue = (String)user.getAdditionalInfo().get(infoKey);
+            if (user.isServiceAccount()) {
+                CmsSecurityIncidentLog.report(
+                    "service_account_login_denied",
+                    name,
+                    CmsHeliosSecurityFilter.clientIp(),
+                    "persistent login");
+                return null;
+            }
             if (addInfoValue == null || !user.isEnabled()) {
                 CmsSecurityIncidentLog.report("invalid_login_token", null, CmsHeliosSecurityFilter.clientIp(), null);
                 return null;

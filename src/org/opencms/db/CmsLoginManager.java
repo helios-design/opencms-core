@@ -290,7 +290,8 @@ public class CmsLoginManager {
      */
     public boolean canLockBecauseOfInactivity(CmsObject cms, CmsUser user) {
 
-        return !user.isManaged()
+        return !user.isServiceAccount()
+            && !user.isManaged()
             && !user.isWebuser()
             && !OpenCms.getDefaultUsers().isDefaultUser(user.getName())
             && !OpenCms.getRoleManager().hasRole(cms, user.getName(), CmsRole.ROOT_ADMIN);
@@ -539,7 +540,10 @@ public class CmsLoginManager {
      */
     public boolean isExcludedFromPasswordReset(CmsObject cms, CmsUser user) {
 
-        return user.isManaged() || user.isWebuser() || OpenCms.getDefaultUsers().isDefaultUser(user.getName());
+        return user.isServiceAccount()
+            || user.isManaged()
+            || user.isWebuser()
+            || OpenCms.getDefaultUsers().isDefaultUser(user.getName());
     }
 
     /**
@@ -640,7 +644,8 @@ public class CmsLoginManager {
      */
     public boolean requiresPasswordChange(CmsObject cms, CmsUser user) {
 
-        if (user.isManaged()
+        if (user.isServiceAccount()
+            || user.isManaged()
             || user.isWebuser()
             || OpenCms.getDefaultUsers().isDefaultUser(user.getName())
             || OpenCms.getRoleManager().hasRole(cms, user.getName(), CmsRole.ROOT_ADMIN)) {
@@ -668,7 +673,8 @@ public class CmsLoginManager {
      */
     public boolean requiresUserDataCheck(CmsObject cms, CmsUser user) {
 
-        if (user.isManaged()
+        if (user.isServiceAccount()
+            || user.isManaged()
             || user.isWebuser()
             || OpenCms.getDefaultUsers().isDefaultUser(user.getName())
             || OpenCms.getRoleManager().hasRole(cms, user.getName(), CmsRole.ROOT_ADMIN)) {

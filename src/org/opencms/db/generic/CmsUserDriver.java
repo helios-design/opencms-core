@@ -2306,7 +2306,7 @@ public class CmsUserDriver implements I_CmsUserDriver {
             " ",
             " ",
             0,
-            I_CmsPrincipal.FLAG_ENABLED,
+            I_CmsPrincipal.FLAG_ENABLED | I_CmsPrincipal.FLAG_USER_SERVICE,
             0,
             Collections.singletonMap(
                 CmsUserSettings.ADDITIONAL_INFO_DESCRIPTION,
@@ -2342,7 +2342,7 @@ public class CmsUserDriver implements I_CmsUserDriver {
                 " ",
                 " ",
                 0,
-                I_CmsPrincipal.FLAG_ENABLED,
+                I_CmsPrincipal.FLAG_ENABLED | I_CmsPrincipal.FLAG_USER_SERVICE,
                 0,
                 Collections.singletonMap(
                     CmsUserSettings.ADDITIONAL_INFO_DESCRIPTION,
@@ -2365,7 +2365,7 @@ public class CmsUserDriver implements I_CmsUserDriver {
                 " ",
                 " ",
                 0,
-                I_CmsPrincipal.FLAG_ENABLED,
+                I_CmsPrincipal.FLAG_ENABLED | I_CmsPrincipal.FLAG_USER_SERVICE,
                 0,
                 Collections.singletonMap(
                     CmsUserSettings.ADDITIONAL_INFO_DESCRIPTION,

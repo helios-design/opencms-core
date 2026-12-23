@@ -74,6 +74,11 @@
             <setting name="email-alerts">true</setting>
             <setting name="alert-recipient">opsec@heliosdesign.co.za</setting>
             <setting name="alert-interval-minutes">15</setting>
+            <service-accounts>
+                <!-- Bind each trusted Java class to one enabled service account.
+                <service-account class="com.example.CmsReader" user="automation/reportJob" />
+                -->
+            </service-accounts>
         </helios-security>
         <sax-impl-system-properties>false</sax-impl-system-properties>
         <runtimeproperties>

@@ -2559,6 +2559,19 @@ public final class CmsDriverManager implements I_CmsEventListener {
         Map<String, Object> additionalInfos)
     throws CmsException, CmsIllegalArgumentException {
 
+        return createUser(dbc, name, password, description, additionalInfos, false);
+    }
+
+    /** Store the service flag in the initial user insert. */
+    public CmsUser createUser(
+        CmsDbContext dbc,
+        String name,
+        String password,
+        String description,
+        Map<String, Object> additionalInfos,
+        boolean serviceAccount)
+    throws CmsException, CmsIllegalArgumentException {
+
         // no space before or after the name
         name = name.trim();
         // check the user name
@@ -2579,7 +2592,7 @@ public final class CmsDriverManager implements I_CmsEventListener {
         if (description != null) {
             info.put(CmsUserSettings.ADDITIONAL_INFO_DESCRIPTION, description);
         }
-        int flags = 0;
+        int flags = serviceAccount ? I_CmsPrincipal.FLAG_USER_SERVICE : 0;
         if (ou.hasFlagWebuser()) {
             flags += I_CmsPrincipal.FLAG_USER_WEBUSER;
         }
@@ -2596,6 +2609,9 @@ public final class CmsDriverManager implements I_CmsEventListener {
             0,
             info);
 
+        if (serviceAccount) {
+            CmsSecurityIncidentLog.report("service_account_created", dbc.getRequestContext(), user.getName());
+        }
         if (!dbc.getProjectId().isNullUUID()) {
             // user modified event is not needed
             return user;
@@ -10960,11 +10976,23 @@ public final class CmsDriverManager implements I_CmsEventListener {
     public void writeUser(CmsDbContext dbc, CmsUser user) throws CmsException {
 
         CmsUser oldUser = readUser(dbc, user.getId());
+        boolean changed = oldUser.isServiceAccount() != user.isServiceAccount();
+        if (changed) {
+            m_securityManager.checkRole(dbc, CmsRole.ACCOUNT_MANAGER.forOrgUnit(oldUser.getOuFqn()));
+            org.opencms.security.CmsHeliosSecurityFilter.requireRecentLogin();
+        }
         m_monitor.clearUserCache(oldUser);
-        if (oldUser.isEnabled() && !user.isEnabled()) {
+        if (changed || user.isServiceAccount() || (oldUser.isEnabled() && !user.isEnabled())) {
             clearCredentials(user);
         }
         getUserDriver(dbc).writeUser(dbc, user);
+        if (changed) {
+            OpenCms.getSessionManager().revokeSessions(user);
+            CmsSecurityIncidentLog.report(
+                user.isServiceAccount() ? "service_account_enabled" : "service_account_removed",
+                dbc.getRequestContext(),
+                user.getName());
+        }
         if (oldUser.isEnabled() && !user.isEnabled()) {
             OpenCms.getSessionManager().revokeSessions(user);
             CmsSecurityIncidentLog.report("account_disabled", dbc.getRequestContext(), user.getName());
@@ -12366,9 +12394,18 @@ public final class CmsDriverManager implements I_CmsEventListener {
     private CmsUser readUserForLogin(CmsDbContext dbc, String username, String password, String remoteAddress)
     throws CmsDataAccessException, CmsPasswordEncryptionException {
 
+        CmsUser account = readUser(dbc, username);
+        if (account.isServiceAccount()) {
+            CmsSecurityIncidentLog.report(
+                "service_account_login_denied",
+                account.getName(),
+                remoteAddress != null ? remoteAddress : dbc.getRequestContext().getRemoteAddress(),
+                null);
+            throw new CmsDbEntryNotFoundException(Messages.get().container(Messages.ERR_UNKNOWN_USER_1, username));
+        }
         if (OpenCms.getPasswordHandler() instanceof CmsHeliosPasswordHandler helios
-            && !OpenCms.getDefaultUsers().isUserAdmin(username)
-            && (CmsHeliosSecurity.get().enforceWebUserLoginStrength() || !readUser(dbc, username).isWebuser())) {
+            && !OpenCms.getDefaultUsers().isUserAdmin(account.getName())
+            && (CmsHeliosSecurity.get().enforceWebUserLoginStrength() || !account.isWebuser())) {
             try {
                 helios.validatePassword(password, username);
             } catch (CmsSecurityException weak) {

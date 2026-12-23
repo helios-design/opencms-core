@@ -62,6 +62,9 @@ public interface I_CmsPrincipal extends Principal, Serializable {
     /** Flag to indicate a user is not able to manage himself. */
     int FLAG_USER_MANAGED = 2;
 
+    /** User is reserved for internal execution, never browser authentication. */
+    int FLAG_USER_SERVICE = 16384;
+
     /** Flag to indicate a user is a webuser. */
     int FLAG_USER_WEBUSER = 32768; //2^15
 

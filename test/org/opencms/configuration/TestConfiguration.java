@@ -108,4 +108,20 @@ public class TestConfiguration extends OpenCmsTestRunner {
             assertXmlEquals(inputDoc, outputDoc);
         }
     }
+
+    @Test
+    public void testServiceAccountBindings() {
+
+        CmsSystemConfiguration config = new CmsSystemConfiguration();
+        config.addHeliosSetting("service-account.com.example.Reader", "other");
+        assertTrue(config.getServiceAccounts().isEmpty());
+        config.addServiceAccount("com.example.Reader", "/automation/reader");
+        assertEquals("automation/reader", config.getServiceAccounts().get("com.example.Reader"));
+        org.junit.jupiter.api.Assertions.assertThrows(
+            IllegalArgumentException.class,
+            () -> config.addServiceAccount("com.example.Reader", "other"));
+        org.junit.jupiter.api.Assertions.assertThrows(
+            IllegalArgumentException.class,
+            () -> config.addServiceAccount("com.example.Indexer", " "));
+    }
 }

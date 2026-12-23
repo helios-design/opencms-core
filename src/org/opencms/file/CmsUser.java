@@ -613,6 +613,16 @@ public class CmsUser extends CmsPrincipal implements Cloneable {
         return (getFlags() & I_CmsPrincipal.FLAG_USER_MANAGED) == I_CmsPrincipal.FLAG_USER_MANAGED;
     }
 
+    /** Includes built-in technical identities on installations created before this flag existed. */
+    public boolean isServiceAccount() {
+
+        var defaults = OpenCms.getDefaultUsers();
+        if (defaults.isDefaultUser(getName())) {
+            return !defaults.isUserAdmin(getName());
+        }
+        return (getFlags() & FLAG_USER_SERVICE) != 0;
+    }
+
     /**
      * Returns <code>true</code> if this user was touched.<p>
      *
@@ -798,6 +808,18 @@ public class CmsUser extends CmsPrincipal implements Cloneable {
             throw new CmsIllegalArgumentException(e.getMessageContainer());
         }
         m_password = value;
+    }
+
+    /** Mark a custom account for programmatic use only. Built-in classifications are fixed. */
+    public void setServiceAccount(boolean service) {
+
+        if (OpenCms.getDefaultUsers().isDefaultUser(getName())) {
+            if (service != isServiceAccount()) {
+                throw new IllegalArgumentException("Cannot change a built-in account type");
+            }
+            return;
+        }
+        setFlags(service ? getFlags() | FLAG_USER_SERVICE : getFlags() & ~FLAG_USER_SERVICE);
     }
 
     /**

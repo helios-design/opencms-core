@@ -31,6 +31,7 @@ import org.opencms.file.CmsObject;
 import org.opencms.file.CmsUser;
 import org.opencms.file.types.CmsResourceTypeJsp;
 import org.opencms.mail.CmsSimpleMail;
+import org.opencms.main.CmsContextInfo;
 import org.opencms.main.CmsException;
 import org.opencms.main.CmsSessionInfo;
 import org.opencms.main.OpenCms;
@@ -56,6 +57,14 @@ import com.dumbster.smtp.SimpleSmtpServer;
 
 /** Helios controls exercised with a local OpenCms instance. */
 public class TestHeliosSecurity extends OpenCmsTestRunner {
+
+    private static class UnboundReader {
+
+        static CmsObject open() throws CmsException {
+
+            return OpenCms.initServiceCmsObject();
+        }
+    }
 
     @Override
     @BeforeAll
@@ -118,6 +127,32 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
         } finally {
             OpenCmsTestLogAppender.setHandler((org.opencms.test.I_CmsLogHandler)null);
         }
+    }
+
+    @Test
+    public void testBoundServiceContext() throws Exception {
+
+        CmsObject admin = getCmsObject();
+        CmsUser user = admin.createUser("readerJob", "existingPassword", "", null);
+        Assertions.assertThrows(CmsSecurityException.class, () -> OpenCms.initServiceCmsObject());
+        user.setServiceAccount(true);
+        admin.writeUser(user);
+        Assertions.assertThrows(CmsSecurityException.class, UnboundReader::open);
+        CmsObject reader = OpenCms.initServiceCmsObject();
+        assertEquals(user.getId(), reader.getRequestContext().getCurrentUser().getId());
+        assertTrue(reader.getRequestContext().getCurrentProject().isOnlineProject());
+        assertFalse(reader.getRequestContext().isUpdateSessionEnabled());
+        reader.getRequestContext().setSiteRoot("/sites/africa");
+        CmsObject another = OpenCms.initServiceCmsObject();
+        Assertions.assertNotSame(reader, another);
+        assertEquals("", another.getRequestContext().getSiteRoot());
+        user.setEnabled(false);
+        admin.writeUser(user);
+        Assertions.assertThrows(CmsSecurityException.class, () -> OpenCms.initServiceCmsObject());
+        user.setEnabled(true);
+        user.setServiceAccount(false);
+        admin.writeUser(user);
+        Assertions.assertThrows(CmsSecurityException.class, () -> OpenCms.initServiceCmsObject());
     }
 
     @Test
@@ -243,6 +278,81 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
         cms.setPassword(user.getName(), "secondPassword");
         assertNull(OpenCms.getSessionManager().getSessionInfo(request));
         assertNotNull(validator.validateToken(cms, third, 1800000));
+    }
+
+    @Test
+    public void testServiceAccounts() throws Exception {
+
+        CmsObject admin = getCmsObject();
+        var defaults = OpenCms.getDefaultUsers();
+        assertFalse(admin.readUser(defaults.getUserAdmin()).isServiceAccount());
+        for (String id : List.of(defaults.getUserGuest(), defaults.getUserExport())) {
+            CmsUser builtin = OpenCms.initCmsObject(id).getRequestContext().getCurrentUser();
+            assertTrue(builtin.isServiceAccount());
+            Assertions.assertThrows(IllegalArgumentException.class, () -> builtin.setServiceAccount(false));
+        }
+        CmsUser service = admin.createServiceAccount("jobExport", "Scheduled job");
+        assertTrue(admin.readUser(service.getId()).isServiceAccount());
+        CmsObject guest = OpenCms.initCmsObject(defaults.getUserGuest());
+        CmsContextInfo info = new CmsContextInfo(service.getName());
+        Assertions.assertThrows(CmsException.class, () -> OpenCms.initCmsObject(guest, info));
+        CmsObject job = OpenCms.initCmsObject(admin, info);
+        assertEquals(service.getId(), job.getRequestContext().getCurrentUser().getId());
+        var request = new CmsMockHttpServletRequest().withRemoteAddr("192.0.2.90");
+        request.getSession(true);
+        OpenCms.getSessionManager().updateSessionInfo(job, request);
+        assertNull(OpenCms.getSessionManager().getSessionInfo(request));
+        Assertions.assertThrows(
+            CmsSecurityException.class,
+            () -> new CmsPersistentLoginTokenHandler().createToken(job));
+        Assertions.assertThrows(
+            CmsSecurityException.class,
+            () -> CmsTokenValidator.createToken(admin, service, System.currentTimeMillis()));
+        assertTrue(OpenCms.getLoginManager().isExcludedFromPasswordReset(admin, service));
+        service.setEnabled(false);
+        admin.writeUser(service);
+        Assertions.assertThrows(CmsException.class, () -> OpenCms.initCmsObject(admin, info));
+        CmsOrganizationalUnit webOu = OpenCms.getOrgUnitManager().createOrganizationalUnit(
+            admin,
+            "/webService",
+            "Website service accounts",
+            CmsOrganizationalUnit.FLAG_WEBUSERS,
+            null);
+        CmsUser web = admin.createUser(webOu.getName() + "agent", "existingPassword", "", null);
+        web.setServiceAccount(true);
+        admin.writeUser(web);
+        assertTrue(admin.readUser(web.getId()).isWebuser());
+        Assertions.assertThrows(
+            CmsAuthentificationException.class,
+            () -> guest.loginUser(web.getName(), "existingPassword", "192.0.2.92"));
+        CmsUser account = admin.createUser("convertedUser", "existingPassword", "", null);
+        String name = account.getName();
+        CmsObject login = OpenCms.initCmsObject(defaults.getUserGuest());
+        login.loginUser(name, "existingPassword", "192.0.2.90");
+        OpenCms.getSessionManager().updateSessionInfo(login, request);
+        assertNotNull(OpenCms.getSessionManager().getSessionInfo(request));
+        String reset = CmsTokenValidator.createToken(admin, account, System.currentTimeMillis());
+        account = admin.readUser(name);
+        account.setServiceAccount(true);
+        admin.writeUser(account);
+        assertNull(OpenCms.getSessionManager().getSessionInfo(request));
+        assertNotNull(new CmsTokenValidator().validateToken(admin, reset, 1800000));
+        var pool = CmsHeliosSecurity.get().hashes;
+        int available = pool.drainPermits();
+        try {
+            Assertions.assertThrows(
+                CmsAuthentificationException.class,
+                () -> guest.checkLoginUser(name, "existingPassword"));
+            Assertions.assertThrows(
+                CmsAuthentificationException.class,
+                () -> guest.loginUser(name, "existingPassword", "192.0.2.91"));
+        } finally {
+            pool.release(available);
+        }
+        assertTrue(admin.readUser(name).isServiceAccount());
+        account.setServiceAccount(false);
+        admin.writeUser(account);
+        assertFalse(admin.readUser(name).isServiceAccount());
     }
 
     @Test

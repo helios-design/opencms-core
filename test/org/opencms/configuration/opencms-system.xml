@@ -78,6 +78,10 @@
 			<setting name="alert-recipient">test@example.invalid</setting>
 			<setting name="email-alerts">false</setting>
 			<setting name="enforce-web-user-login-strength">true</setting>
+			<service-accounts>
+				<service-account class="com.example.Reader" user="automation/reader" />
+				<service-account class="com.example.Indexer" user="indexer" />
+			</service-accounts>
 		</helios-security>
 		<sax-impl-system-properties>true</sax-impl-system-properties>
 		<runtimeproperties>

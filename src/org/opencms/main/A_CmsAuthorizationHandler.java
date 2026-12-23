@@ -102,7 +102,7 @@ public abstract class A_CmsAuthorizationHandler implements I_CmsAuthorizationHan
         cms = OpenCmsCore.getInstance().updateContext(request, cms);
 
         CmsUser user = cms.getRequestContext().getCurrentUser();
-        if (!user.isGuestUser() && !OpenCms.getDefaultUsers().isUserExport(user.getName())) {
+        if (!user.isServiceAccount()) {
             // create the session info object, only for 'real' users
             CmsSessionInfo sessionInfo = new CmsSessionInfo(
                 cms.getRequestContext(),

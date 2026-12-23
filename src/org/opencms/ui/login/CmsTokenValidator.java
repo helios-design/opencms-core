@@ -86,6 +86,7 @@ public class CmsTokenValidator {
             || !state.equals(user.getAdditionalInfo(ADDINFO_KEY))
             || !java.util.Objects.equals(user.getEmail(), expected.getEmail())
             || !java.util.Objects.equals(user.getPassword(), expected.getPassword())
+            || user.isServiceAccount()
             || !user.isEnabled()
             || user.isManaged()
             || user.isWebuser()
@@ -108,6 +109,9 @@ public class CmsTokenValidator {
     public static synchronized String createToken(CmsObject cms, CmsUser user, long currentTime) throws CmsException {
 
         user = cms.readUser(user.getId());
+        if (user.isServiceAccount()) {
+            throw new CmsSecurityException(Messages.get().container(Messages.GUI_PWCHANGE_INVALID_TOKEN_0));
+        }
         byte[] random = new byte[32];
         RANDOM.nextBytes(random);
         String randomKey = HexFormat.of().formatHex(random);
@@ -173,7 +177,8 @@ public class CmsTokenValidator {
                 return "no additional infos found";
             }
             List<String> userValues = CmsEncoder.decodeStringsFromBase64Parameter(userValue);
-            if (user.isEnabled()
+            if (!user.isServiceAccount()
+                && user.isEnabled()
                 && !user.isManaged()
                 && !user.isWebuser()
                 && userValues.size() == 2

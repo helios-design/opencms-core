@@ -880,6 +880,20 @@ public final class OpenCms {
     }
 
     /**
+     * Creates a fresh, session-independent context for the calling Java class.
+     * Bind the caller class to a user under helios-security/service-accounts in opencms-system.xml.
+     * This is for trusted in-process integrations only.
+     *
+     * @return the configured service user's Online context
+     * @throws CmsException if the caller or account is not authorized
+     */
+    public static CmsObject initServiceCmsObject() throws CmsException {
+
+        Class<?> caller = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass();
+        return OpenCmsCore.getInstance().initServiceCmsObject(caller);
+    }
+
+    /**
      * Registers an action to be executed before shutdown.
      *
      * @param action the action to be executed before shutdown

@@ -2,7 +2,10 @@
 # The root configuration node is called <opencms> for all OpenCms configurations.
 -->
 <!ELEMENT opencms (system)>
-<!ELEMENT helios-security (setting*)>
+<!ELEMENT helios-security (setting*, service-accounts?)>
+<!ELEMENT service-accounts (service-account*)>
+<!ELEMENT service-account EMPTY>
+<!ATTLIST service-account class CDATA #REQUIRED user CDATA #REQUIRED>
 <!ELEMENT setting (#PCDATA)>
 <!ATTLIST setting name CDATA #REQUIRED>
 

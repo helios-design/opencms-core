@@ -187,7 +187,7 @@ public class CmsUserEditDialog extends CmsBasicDialog implements I_CmsPasswordFe
                         Messages.GUI_USERMANAGEMENT_USER_VALIDATION_PASSWORD_NOT_EQUAL_CONFIRM_0));
             }
 
-            if (!isNewUser()) {
+            if (!isNewUser() && !m_user.isServiceAccount()) {
                 if ((value == null) | CmsStringUtil.isEmptyOrWhitespaceOnly((String)value)) {
                     return; //ok, password was not changed for existing user
                 }
@@ -392,6 +392,9 @@ public class CmsUserEditDialog extends CmsBasicDialog implements I_CmsPasswordFe
     private ComboBox m_role;
 
     /**vaadin component.*/
+    private CheckBox m_serviceAccount;
+
+    /** Whether the user manages their own profile. */
     private CheckBox m_selfmanagement;
 
     /**vaadin component. */
@@ -490,6 +493,10 @@ public class CmsUserEditDialog extends CmsBasicDialog implements I_CmsPasswordFe
                 m_twoFactorBox.setVisible(false);
             }
 
+            initServiceAccount(
+                m_editParams.isEditEnabled()
+                    && !OpenCms.getDefaultUsers().isDefaultUser(m_user.getName())
+                    && !m_user.equals(m_cms.getRequestContext().getCurrentUser()));
         } catch (CmsException e) {
             LOG.error("Can't read user", e);
         }
@@ -553,6 +560,7 @@ public class CmsUserEditDialog extends CmsBasicDialog implements I_CmsPasswordFe
 
         m_enabled.setValue(Boolean.TRUE);
 
+        initServiceAccount(true);
         init(window, app, null, true);
         setupStartFolder(null);
 
@@ -868,7 +876,8 @@ public class CmsUserEditDialog extends CmsBasicDialog implements I_CmsPasswordFe
         ret[2] = m_isWebOU
         ? true
         : m_site.isValid() & m_startview.isValid() & m_startfolder.isValid() & m_project.isValid();
-        ret[3] = validatePasswordField1(m_pw.getPassword1Field().getValue());
+        ret[3] = m_serviceAccount.getValue().booleanValue()
+            || validatePasswordField1(m_pw.getPassword1Field().getValue());
 
         for (int i = 0; i < ret.length; i++) {
 
@@ -895,7 +904,7 @@ public class CmsUserEditDialog extends CmsBasicDialog implements I_CmsPasswordFe
                 saveUser();
             }
             saveUserSettings();
-            if (m_sendEmail.getValue().booleanValue() & m_sendEmail.isEnabled()) {
+            if (!m_user.isServiceAccount() && m_sendEmail.getValue().booleanValue() && m_sendEmail.isEnabled()) {
                 sendMail(m_cms, m_pw.getPassword1(), m_user, newUser, m_forceResetPassword.getValue().booleanValue());
             }
         } catch (CmsException e) {
@@ -1213,7 +1222,10 @@ public class CmsUserEditDialog extends CmsBasicDialog implements I_CmsPasswordFe
         if (!ou.endsWith("/")) {
             ou += "/";
         }
-        CmsUser user = m_cms.createUser(ou + m_loginname.getValue(), m_pw.getPassword1(), "", null);
+        String name = ou + m_loginname.getValue();
+        CmsUser user = m_serviceAccount.getValue().booleanValue()
+        ? m_cms.createServiceAccount(name, "")
+        : m_cms.createUser(name, m_pw.getPassword1(), "", null);
         updateUser(user);
         m_cms.writeUser(user);
         if (!CmsStringUtil.isEmptyOrWhitespaceOnly(m_group.getValue())) {
@@ -1507,6 +1519,16 @@ public class CmsUserEditDialog extends CmsBasicDialog implements I_CmsPasswordFe
         });
     }
 
+    /** Service accounts receive a generated credential which is never sent to the browser. */
+    private void initServiceAccount(boolean editable) {
+
+        m_serviceAccount.setEnabled(
+            editable && (m_user == null || !m_user.isServiceAccount() || m_editParams.isPasswordChangeEnabled()));
+        m_serviceAccount.setValue(Boolean.valueOf(m_user != null && m_user.isServiceAccount()));
+        m_serviceAccount.addValueChangeListener(event -> updateServiceControls());
+        updateServiceControls();
+    }
+
     private boolean isPasswordField1Valid() {
 
         String value = m_pw.getPassword1Field().getValue();
@@ -1527,7 +1549,7 @@ public class CmsUserEditDialog extends CmsBasicDialog implements I_CmsPasswordFe
 
         updateUser(m_user);
 
-        if (!CmsStringUtil.isEmptyOrWhitespaceOnly(m_pw.getPassword1())) {
+        if (!m_user.isServiceAccount() && !CmsStringUtil.isEmptyOrWhitespaceOnly(m_pw.getPassword1())) {
             if (isPasswordValid()) {
                 m_cms.setPassword(m_user.getName(), m_pw.getPassword1());
                 CmsUserLog.logPasswordChange(m_cms, m_user.getName());
@@ -1608,6 +1630,17 @@ public class CmsUserEditDialog extends CmsBasicDialog implements I_CmsPasswordFe
         m_app.getPasswordResetStateCache().put(user.getId(), Boolean.valueOf(reset));
     }
 
+    private void updateServiceControls() {
+
+        boolean interactive = !m_serviceAccount.getValue().booleanValue();
+        boolean password = interactive && (m_user == null || m_editParams.isPasswordChangeEnabled());
+        m_pw.setVisible(password);
+        m_generateButton.setVisible(password);
+        m_forceResetPassword.setVisible(password && !m_isWebOU);
+        m_sendEmail.setVisible(password && !m_isWebOU);
+        m_selfmanagement.setVisible(interactive && !m_isWebOU);
+    }
+
     /**
      *  Read form and updates a given user according to form.<p>
      *
@@ -1615,7 +1648,8 @@ public class CmsUserEditDialog extends CmsBasicDialog implements I_CmsPasswordFe
      */
     private void updateUser(CmsUser user) {
 
-        setUserPasswordStatus(user, m_forceResetPassword.getValue().booleanValue());
+        user.setServiceAccount(m_serviceAccount.getValue().booleanValue());
+        setUserPasswordStatus(user, !user.isServiceAccount() && m_forceResetPassword.getValue().booleanValue());
         CmsUserLog.logSetForceResetPassword(A_CmsUI.getCmsObject(), user.getName());
         user.setDescription(m_description.getValue());
         user.setManaged(!m_selfmanagement.getValue().booleanValue());

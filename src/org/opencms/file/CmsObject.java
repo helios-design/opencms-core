@@ -902,6 +902,15 @@ public final class CmsObject {
         return createResource(resourcename, getResourceType(type), content, properties);
     }
 
+    /** Create an internal account with no user-supplied password and no interactive login window. */
+    public CmsUser createServiceAccount(String userFqn, String description) throws CmsException {
+
+        String password = OpenCms.getPasswordHandler() instanceof org.opencms.security.I_CmsPasswordGenerator generator
+        ? generator.getRandomPassword()
+        : org.opencms.security.CmsDefaultPasswordGenerator.getRandomPWD();
+        return m_securityManager.createUser(m_context, userFqn, password, description, null, true);
+    }
+
     /**
      * Creates a new sibling of the source resource.<p>
      *

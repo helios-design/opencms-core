@@ -605,6 +605,15 @@ public class CmsSessionManager {
 
         // only user with root administrator role are allowed to switch the user
         OpenCms.getRoleManager().checkRole(cms, CmsRole.ADMINISTRATOR.forOrgUnit(user.getOuFqn()));
+        user = cms.readUser(user.getId());
+        if (user.isServiceAccount()) {
+            org.opencms.security.CmsSecurityIncidentLog.report(
+                "service_account_login_denied",
+                user.getName(),
+                req.getRemoteAddr(),
+                "user switch");
+            throw new CmsSecurityException(Messages.get().container(Messages.ERR_NO_WORKPLACE_PERMISSIONS_0));
+        }
         CmsSessionInfo info = getSessionInfo(req);
         HttpSession session = req.getSession(false);
         if ((info == null) || (session == null)) {
@@ -731,8 +740,8 @@ public class CmsSessionManager {
             return;
         }
 
-        if (!cms.getRequestContext().getCurrentUser().isGuestUser()) {
-            // Guest user requests don't need to update the OpenCms user session information
+        if (!cms.getRequestContext().getCurrentUser().isServiceAccount()) {
+            // Internal identities, including Guest, never own authenticated HTTP sessions.
 
             // get the session info object for the user
             CmsSessionInfo sessionInfo = getSessionInfo(req);
@@ -789,8 +798,8 @@ public class CmsSessionManager {
             return;
         }
 
-        if (!cms.getRequestContext().getCurrentUser().isGuestUser()) {
-            // Guest user requests don't need to update the OpenCms user session information
+        if (!cms.getRequestContext().getCurrentUser().isServiceAccount()) {
+            // Internal identities, including Guest, never own authenticated HTTP sessions.
 
             // get the session info object for the user
             CmsSessionInfo sessionInfo = getSessionInfo(session);

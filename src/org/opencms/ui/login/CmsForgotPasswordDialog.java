@@ -178,7 +178,8 @@ public class CmsForgotPasswordDialog extends VerticalLayout implements I_CmsHasB
         try {
             cms = OpenCms.initCmsObject(cms);
             CmsUser foundUser = cms.readUser(fullUserName);
-            if (!foundUser.isEnabled()
+            if (foundUser.isServiceAccount()
+                || !foundUser.isEnabled()
                 || CmsStringUtil.isEmptyOrWhitespaceOnly(email)
                 || !email.trim().equalsIgnoreCase(foundUser.getEmail())
                 || foundUser.isManaged()

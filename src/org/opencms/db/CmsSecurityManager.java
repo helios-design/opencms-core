@@ -1410,6 +1410,19 @@ public final class CmsSecurityManager {
         Map<String, Object> additionalInfos)
     throws CmsException, CmsRoleViolationException {
 
+        return createUser(context, name, password, description, additionalInfos, false);
+    }
+
+    /** Store the service flag in the initial user insert. */
+    public CmsUser createUser(
+        CmsRequestContext context,
+        String name,
+        String password,
+        String description,
+        Map<String, Object> additionalInfos,
+        boolean serviceAccount)
+    throws CmsException, CmsRoleViolationException {
+
         CmsDbContext dbc = m_dbContextFactory.getDbContext(context);
 
         CmsUser result = null;
@@ -1420,7 +1433,8 @@ public final class CmsSecurityManager {
                 CmsOrganizationalUnit.removeLeadingSeparator(name),
                 password,
                 description,
-                additionalInfos);
+                additionalInfos,
+                serviceAccount);
         } catch (Exception e) {
             dbc.report(null, Messages.get().container(Messages.ERR_CREATE_USER_1, name), e);
         } finally {

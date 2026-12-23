@@ -106,6 +106,7 @@ import org.opencms.scheduler.CmsScheduleManager;
 import org.opencms.search.CmsSearchManager;
 import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsOrgUnitManager;
+import org.opencms.security.CmsOrganizationalUnit;
 import org.opencms.security.CmsPersistentLoginTokenHandler;
 import org.opencms.security.CmsRole;
 import org.opencms.security.CmsRoleManager;
@@ -341,6 +342,9 @@ public final class OpenCmsCore {
 
     /** The security manager to access the database and validate user permissions. */
     private CmsSecurityManager m_securityManager;
+
+    /** Deployment-owned bindings, independent of runtime policy changes. */
+    private Map<String, String> m_serviceAccounts = Map.of();
 
     /** The session manager. */
     private CmsSessionManager m_sessionManager;
@@ -1257,11 +1261,11 @@ public final class OpenCmsCore {
     protected CmsObject initCmsObject(CmsObject adminCms, CmsContextInfo contextInfo)
     throws CmsRoleViolationException, CmsException {
 
-        String userName = contextInfo.getUserName();
+        String userName = contextInfo.getUser() == null ? contextInfo.getUserName() : contextInfo.getUser().getName();
 
         if ((adminCms == null) || !m_roleManager.hasRole(adminCms, CmsRole.ROOT_ADMIN)) {
-            if (!userName.endsWith(getDefaultUsers().getUserGuest())
-                && !userName.endsWith(getDefaultUsers().getUserExport())) {
+            String target = CmsOrganizationalUnit.removeLeadingSeparator(userName);
+            if (!getDefaultUsers().isUserGuest(target) && !getDefaultUsers().isUserExport(target)) {
 
                 // if no admin object is provided, only "Guest" or "Export" user can be generated
                 CmsMessageContainer message = Messages.get().container(
@@ -1275,7 +1279,12 @@ public final class OpenCmsCore {
             }
         }
 
-        return initCmsObject(contextInfo);
+        CmsObject result = initCmsObject(contextInfo);
+        CmsUser user = result.getRequestContext().getCurrentUser();
+        if (user.isServiceAccount() && !user.isEnabled()) {
+            throw new CmsException(Messages.get().container(Messages.ERR_INVALID_INIT_USER_2, userName, "-"));
+        }
+        return result;
     }
 
     /**
@@ -1321,7 +1330,14 @@ public final class OpenCmsCore {
 
                     try {
                         CmsUser user = m_adminCms.readUser(principal);
-                        if (!user.isEnabled()) {
+                        if (user.isServiceAccount()) {
+                            CmsSecurityIncidentLog.report(
+                                "service_account_login_denied",
+                                user.getName(),
+                                request.getRemoteAddr(),
+                                null);
+                        }
+                        if (!user.isEnabled() || user.isServiceAccount()) {
                             throw new CmsException(
                                 Messages.get().container(Messages.ERR_INVALID_INIT_USER_2, user.getName(), "-"));
                         }
@@ -1372,6 +1388,16 @@ public final class OpenCmsCore {
             };
             loginAction.setCmsObject(initCmsObject(req, res, OpenCms.getDefaultUsers().getUserAdmin(), null, null));
             cms = m_authorizationHandler.initCmsObject(req, loginAction);
+            if (cms != null
+                && !cms.getRequestContext().getCurrentUser().isGuestUser()
+                && cms.getRequestContext().getCurrentUser().isServiceAccount()) {
+                CmsSecurityIncidentLog.report(
+                    "service_account_login_denied",
+                    cms.getRequestContext().getCurrentUser().getName(),
+                    req.getRemoteAddr(),
+                    null);
+                cms = null;
+            }
             if (cms != null) {
                 return cms;
             }
@@ -1459,7 +1485,7 @@ public final class OpenCmsCore {
         }
         // initialize user from request
         CmsUser user = m_securityManager.readUser(null, sessionInfo.getUserId());
-        if (!user.isEnabled()) {
+        if (!user.isEnabled() || user.isServiceAccount()) {
             m_sessionManager.revokeSessions(user);
             return null;
         }
@@ -1640,6 +1666,7 @@ public final class OpenCmsCore {
         // set mail configuration
         getSystemInfo().setMailSettings(systemConfiguration.getMailSettings());
         CmsHeliosSecurity.configure(systemConfiguration.getHeliosSettings(), getSystemInfo().getConfigFolder());
+        m_serviceAccounts = systemConfiguration.getServiceAccounts();
         // set HTTP authentication settings
         getSystemInfo().setHttpAuthenticationSettings(systemConfiguration.getHttpAuthenticationSettings());
         getSystemInfo().setRestrictDetailContents(systemConfiguration.isRestrictDetailContents());
@@ -2799,6 +2826,27 @@ public final class OpenCmsCore {
                 Messages.get().getBundle().key(Messages.LOG_ERROR_WRITING_CONFIG_1, clazz.getName()),
                 e);
         }
+    }
+
+    /** Resolve the exact caller from the OpenCms deployment, never from the thread context loader. */
+    CmsObject initServiceCmsObject(Class<?> caller) throws CmsException {
+
+        String name = m_serviceAccounts.get(caller.getName());
+        if (name != null && !name.isBlank() && caller.getClassLoader() == OpenCms.class.getClassLoader()) {
+            CmsObject cms = initCmsObject(new CmsContextInfo(name));
+            CmsUser user = cms.getRequestContext().getCurrentUser();
+            if (user.getName().equals(name) && user.isEnabled() && user.isServiceAccount()) {
+                cms.getRequestContext().setUpdateSessionEnabled(false);
+                return cms;
+            }
+        }
+        CmsSecurityIncidentLog.report(
+            "service_context_denied",
+            name,
+            org.opencms.security.CmsHeliosSecurityFilter.clientIp(),
+            caller.getName());
+        throw new CmsSecurityException(
+            Messages.get().container(Messages.ERR_INVALID_INIT_USER_2, name, caller.getName()));
     }
 
     /**

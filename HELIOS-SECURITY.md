@@ -38,6 +38,71 @@ Web users can still sign in with existing passwords by default. To extend streng
 
 Only the configured root Admin identity skips the strength check at login, including after setup. Admin still needs valid credentials and any required second factor. Admin password changes must pass the policy. Change the initial Admin password immediately after setup.
 
+## Service accounts
+
+In Accounts, create or edit a user and select **Service account** on the **Authentication** tab. Assign only the roles and groups the job needs. The flag is stored with the user, independently of web-user status. A new service account receives an internal random password that is never displayed or mailed. Converting a user ends registered sessions and clears persistent login and recovery credentials. To restore interactive use in the dialog, clear the checkbox and supply a new password.
+
+The configured Guest and Export identities and any separate deleted-resource identity are automatically treated as service accounts, including in existing databases. The built-in Admin remains interactive even when it also owns deleted resources. Anonymous browsing and internal exports continue to work. Review custom automation users and mark them individually.
+
+Password sign-in, persistent login, browser user switching and password recovery are blocked for service accounts. Sign-in denials emit `service_account_login_denied` through the security incident log and the existing throttled email alerts. Creation and classification changes are also logged.
+
+### Java integrations without an administrator context
+
+Mark the user as a service account, enable it, and give it only the access needed by the integration. In the deployed `WEB-INF/config/opencms-system.xml` place one optional `<service-accounts>` block after the ordinary `<setting>` entries inside `<helios-security>`. Add one entry per trusted class and restart OpenCms.
+
+```xml
+<service-accounts>
+    <service-account class="com.dlapiper.africa.CmsReader" user="africa-manager" />
+    <service-account class="com.example.SearchIndexer" user="automation/indexer" />
+</service-accounts>
+```
+
+The `class` attribute is the exact binary name of the class directly calling `OpenCms.initServiceCmsObject()`. The `user` attribute is the exact OpenCms account name, including any organizational unit. Each class gets one identity. Deploy the caller in the same web application class loader as OpenCms. There are no production bindings by default. This is a safeguard for trusted server code, not isolation from hostile code running inside the JVM. Keep the XML and deployed classes under administrative control.
+
+Only `<service-account>` entries inside `<service-accounts>` authorize Java callers. Duplicate classes and blank names are rejected.
+
+For CmsReader, replace both getters with the following code. Remove the cached privateCmsobj field and its update block in setProject, leaving the project assignment. Remove the old password key, login constants and unused imports.
+
+```java
+public synchronized CmsObject getCmsObject() {
+    try {
+        CmsObject cms = OpenCms.initServiceCmsObject();
+        cms.getRequestContext().setCurrentProject(cms.readProject(getProject()));
+        cms.getRequestContext().setSiteRoot(SITE_ROOT);
+        return cms;
+    } catch (CmsException e) {
+        throw new IllegalStateException("Cannot initialize the Africa reader", e);
+    }
+}
+
+public synchronized CmsObject getCmsObject(boolean reset) {
+    return getCmsObject();
+}
+```
+
+Each call starts with a fresh Online context, with HTTP session updates disabled. Reuse it within one operation. Long-lived cached objects can retain access after a service account is disabled. Keep the returned context internal and validate any caller-supplied paths. Site root is a path prefix and permissions must be restricted independently.
+
+### Existing privileged contexts
+
+Trusted server code with an existing root administrator context can run as a service account without its password. Use a fixed, fully qualified account name. Never accept a caller-supplied identity for this operation.
+
+```java
+import org.opencms.file.CmsObject;
+import org.opencms.main.CmsContextInfo;
+import org.opencms.main.CmsException;
+import org.opencms.main.OpenCms;
+
+public static CmsObject jobContext(CmsObject adminCms) throws CmsException {
+    CmsObject job = OpenCms.initCmsObject(adminCms, new CmsContextInfo("automation/reportJob"));
+    if (!job.getRequestContext().getCurrentUser().isServiceAccount()) {
+        throw new IllegalStateException("Expected a service account");
+    }
+    return job;
+}
+```
+
+The example assumes the account exists in the automation organizational unit. The default project is Online and the site root is `/`. The privileged initialization API can initialize ordinary accounts as well, so the example checks the flag before returning. Disabled service accounts cannot start new contexts by name. Already-running jobs may retain their context. For an OpenCms scheduled job, configure the job user and use the CmsObject supplied to the job.
+
 ## JSP and incident handling
 
 Only the configured built-in Admin identity may create or change JSP resources, including through module installation. A second account with the root administrator role is still denied. Standard module manifests are inspected before replacement. VFS checks also cover copies, imports, type changes, writes and restores. Custom module repository callers must pass the initiating CmsObject to importModule. Review service accounts and automated deployments. This control does not validate Java code in installed modules.

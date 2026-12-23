@@ -801,6 +801,9 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
 
     private final CmsParameterConfiguration m_helios = new CmsParameterConfiguration();
 
+    /** Direct Java caller names mapped to their service identities. */
+    private final Map<String, String> m_serviceAccounts = new LinkedHashMap<>();
+
     /** The mail settings. */
     private CmsMailSettings m_mailSettings;
 
@@ -984,6 +987,21 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
             if (CmsLog.INIT.isErrorEnabled()) {
                 CmsLog.INIT.error(Messages.get().getBundle().key(Messages.INIT_RESOURCE_INIT_INVALID_CLASS_1, clazz));
             }
+        }
+    }
+
+    /** Bind exactly one service identity to a Java caller. */
+    public void addServiceAccount(String caller, String user) {
+
+        if (caller == null || caller.isBlank() || user == null || user.isBlank()) {
+            throw new IllegalArgumentException("A service account requires a class and a user");
+        }
+        String name = user.trim();
+        if (name.startsWith("/")) {
+            name = name.substring(1);
+        }
+        if (name.isBlank() || m_serviceAccounts.putIfAbsent(caller.trim(), name) != null) {
+            throw new IllegalArgumentException("Invalid or duplicate service account binding for " + caller);
         }
     }
 
@@ -1173,11 +1191,17 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
         digester.addCallMethod("*/" + N_SYSTEM + "/" + N_VALIDATIONHANDLER, "setValidationHandler", 1);
         digester.addCallParam("*/" + N_SYSTEM + "/" + N_VALIDATIONHANDLER, 0, A_CLASS);
 
-        // add login manager creation rules
+        // Helios policy and service identities
         String setting = "*/system/helios-security/setting";
         digester.addCallMethod(setting, "addHeliosSetting", 2);
         digester.addCallParam(setting, 0, A_NAME);
         digester.addCallParam(setting, 1);
+        String account = "*/system/helios-security/service-accounts/service-account";
+        digester.addCallMethod(account, "addServiceAccount", 2);
+        digester.addCallParam(account, 0, A_CLASS);
+        digester.addCallParam(account, 1, A_USER);
+
+        // add login manager creation rules
         digester.addCallMethod("*/" + N_LOGINMANAGER, "setLoginManager", 10);
         digester.addCallParam("*/" + N_LOGINMANAGER + "/" + N_DISABLEMINUTES, 0);
         digester.addCallParam("*/" + N_LOGINMANAGER + "/" + N_MAXBADATTEMPTS, 1);
@@ -1780,9 +1804,16 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
             systemElement.add(m_twoFactorConfig.getConfigElement());
         }
 
-        if (!m_helios.isEmpty()) {
+        if (!m_helios.isEmpty() || !m_serviceAccounts.isEmpty()) {
             Element helios = systemElement.addElement("helios-security");
             m_helios.forEach((key, value) -> helios.addElement("setting").addAttribute(A_NAME, key).setText(value));
+            if (!m_serviceAccounts.isEmpty()) {
+                Element accounts = helios.addElement("service-accounts");
+                m_serviceAccounts.forEach(
+                    (caller, user) -> accounts.addElement("service-account").addAttribute(A_CLASS, caller).addAttribute(
+                        A_USER,
+                        user));
+            }
         }
         Element saxImpl = systemElement.addElement(N_SAX_IMPL_SYSTEM_PROPERTIES);
         saxImpl.setText(String.valueOf(m_saxImplProperties));
@@ -2573,6 +2604,12 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
     public I_CmsSecretStore getSecretStore() {
 
         return m_secretStore;
+    }
+
+    /** Returns the deployment's Java service account bindings. */
+    public Map<String, String> getServiceAccounts() {
+
+        return Map.copyOf(m_serviceAccounts);
     }
 
     /**

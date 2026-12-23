@@ -35,7 +35,6 @@ import org.opencms.main.CmsLog;
 import org.opencms.main.CmsSessionInfo;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsRole;
-import org.opencms.security.CmsRoleViolationException;
 import org.opencms.ui.A_CmsUI;
 import org.opencms.ui.CmsCssIcon;
 import org.opencms.ui.CmsVaadinUtils;
@@ -794,9 +793,13 @@ public class CmsUserTable extends Table implements I_CmsFilterableTable, I_CmsTo
 
             try {
                 OpenCms.getRoleManager().checkRole(m_cms, CmsRole.ADMINISTRATOR);
+                if (context.size() != 1) {
+                    return CmsMenuItemVisibilityMode.VISIBILITY_INVISIBLE;
+                }
+                CmsUUID id = new CmsUUID(context.iterator().next());
                 return CmsMenuItemVisibilityMode.activeInactive(
-                    onlyVisibleForOU(new CmsUUID(context.iterator().next())) && (context.size() <= 1));
-            } catch (CmsRoleViolationException e) {
+                    onlyVisibleForOU(id) && !m_cms.readUser(id).isServiceAccount());
+            } catch (CmsException e) {
                 return CmsMenuItemVisibilityMode.VISIBILITY_INVISIBLE;
             }
 
