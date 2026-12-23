@@ -52,6 +52,7 @@ import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsSecurityException;
+import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.util.CmsCollectionsGenericWrapper;
 import org.opencms.util.CmsPair;
 import org.opencms.util.CmsRequestUtil;
@@ -177,6 +178,10 @@ public class CmsUploadBean extends CmsJspBean {
             m_rootCms);
         if (OpenCms.getWorkplaceManager().isVirusScannerEnabled()) {
             m_scanner = OpenCms.getWorkplaceManager().getVirusScanner();
+            if (m_scanner == null) {
+                CmsSecurityIncidentLog.report("upload_scan_failed", getCmsObject().getRequestContext(), null);
+                throw new IllegalStateException("Virus scanner enabled but unavailable");
+            }
         }
     }
 
@@ -296,7 +301,12 @@ public class CmsUploadBean extends CmsJspBean {
         String targetFolder = getTargetFolder(cms);
         m_uploadHook = OpenCms.getWorkplaceManager().getUploadHook(cms, targetFolder);
         if (m_scanner != null) {
-            m_scanner.test();
+            try {
+                m_scanner.test();
+            } catch (RuntimeException e) {
+                CmsSecurityIncidentLog.report("upload_scan_failed", getCmsObject().getRequestContext(), null);
+                throw e;
+            }
         }
 
         List<String> filesToUnzip = getFilesToUnzip();
@@ -331,8 +341,7 @@ public class CmsUploadBean extends CmsJspBean {
 
                         // scan all contents of ZIP before creating anything in the VFS
                         boolean foundVirus = false;
-                        try {
-                            ZipFile zip = ZipFile.builder().setByteArray(content).get();
+                        try (ZipFile zip = ZipFile.builder().setByteArray(content).get()) {
                             for (ZipArchiveEntry entry : (Iterable<ZipArchiveEntry>)() -> zip.getEntries().asIterator()) {
                                 if (entry.isDirectory() || entry.isUnixSymlink()) {
                                     continue;
@@ -350,7 +359,11 @@ public class CmsUploadBean extends CmsJspBean {
                                 }
                             }
                         } catch (IOException e) {
-                            LOG.error(e.getLocalizedMessage(), e);
+                            CmsSecurityIncidentLog.report(
+                                "archive_read_failed",
+                                getCmsObject().getRequestContext(),
+                                context);
+                            throw new IllegalStateException("Unable to inspect uploaded archive", e);
                         }
                         if (foundVirus) {
                             continue;
@@ -428,7 +441,7 @@ public class CmsUploadBean extends CmsJspBean {
 
         String folderRootPath = cms.getRequestContext().addSiteRoot(targetFolder);
         if (!m_uploadRestrictionInfo.isUploadEnabled(folderRootPath)) {
-            LOG.error("Upload not enabled for folder " + targetFolder);
+            CmsSecurityIncidentLog.report("upload_denied", cms.getRequestContext(), targetFolder);
             return null;
         }
 
@@ -796,6 +809,7 @@ public class CmsUploadBean extends CmsJspBean {
         try {
             return CmsCollectionsGenericWrapper.list(fu.parseRequest(getRequest()));
         } catch (FileUploadByteCountLimitException e) {
+            CmsSecurityIncidentLog.report("upload_size_exceeded", getCmsObject().getRequestContext(), null);
             // file size is larger than maximum allowed file size, throw an error
             Integer actualSize = Integer.valueOf((int)(e.getActualSize() / 1024));
             Integer maxSize = Integer.valueOf((int)(e.getPermitted() / 1024));
@@ -807,6 +821,7 @@ public class CmsUploadBean extends CmsJspBean {
                     maxSize),
                 e);
         } catch (FileUploadSizeException e) {
+            CmsSecurityIncidentLog.report("upload_size_exceeded", getCmsObject().getRequestContext(), null);
             // request size is larger than maximum allowed request size, throw an error
             Integer actualSize = Integer.valueOf((int)(e.getActualSize() / 1024));
             Integer maxSize = Integer.valueOf((int)(e.getPermitted() / 1024));
@@ -862,9 +877,10 @@ public class CmsUploadBean extends CmsJspBean {
             List<String> result = null;
             long t1 = System.currentTimeMillis();
             try (InputStream stream = streamProvider.getStream()) {
-                result = m_scanner.scan(stream);
-            } catch (IOException e) {
-                result = Collections.emptyList();
+                result = java.util.Objects.requireNonNull(m_scanner.scan(stream));
+            } catch (IOException | RuntimeException e) {
+                CmsSecurityIncidentLog.report("upload_scan_failed", getCmsObject().getRequestContext(), context);
+                throw new IllegalStateException("File rejected because the virus scan failed", e);
             } finally {
                 long t2 = System.currentTimeMillis();
                 CmsVirusScannerLog.LOG.debug("Virus scan in context " + context + " took " + (t2 - t1) + "ms");
@@ -872,6 +888,7 @@ public class CmsUploadBean extends CmsJspBean {
             if (result.isEmpty()) {
                 CmsVirusScannerLog.LOG.info("Found no viruses, context=" + context);
             } else {
+                CmsSecurityIncidentLog.report("malware_detected", getCmsObject().getRequestContext(), context);
                 CmsVirusScannerLog.LOG.warn(
                     "Found viruses: "
                         + result
