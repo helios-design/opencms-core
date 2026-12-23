@@ -35,6 +35,24 @@
 			<DefaultRolloverStrategy max="20"/>
 		</RollingFile>
 		
+		<RollingFile name="OCWorkplaceLogin" fileName="${sys:opencms.logfolder}opencms-workplace-login.log"
+			filePattern="${sys:opencms.logfolder}opencms-workplace-login.log.%i.gz" createOnDemand="true">
+			<PatternLayout charset="UTF-8" pattern="%m%n" alwaysWriteExceptions="false"/>
+			<Policies>
+				<SizeBasedTriggeringPolicy size="100 MB"/>
+			</Policies>
+			<DefaultRolloverStrategy max="20"/>
+		</RollingFile>
+
+		<RollingFile name="OCWebLogin" fileName="${sys:opencms.logfolder}opencms-web-login.log"
+			filePattern="${sys:opencms.logfolder}opencms-web-login.log.%i.gz" createOnDemand="true">
+			<PatternLayout charset="UTF-8" pattern="%m%n" alwaysWriteExceptions="false"/>
+			<Policies>
+				<SizeBasedTriggeringPolicy size="100 MB"/>
+			</Policies>
+			<DefaultRolloverStrategy max="20"/>
+		</RollingFile>
+
 		<RollingFile name="OCUsers" fileName="${sys:opencms.logfolder}opencms-user.log"
 			filePattern="${sys:opencms.logfolder}opencms-user.log.%i.log.gz">
 			<PatternLayout pattern="%d{DATE} [r:%6X{request_id}] %5p [%30.30C:%4L] %m %n" />
@@ -94,6 +112,12 @@
 	    </Logger>
 	    <Logger level="info" name="org.opencms.monitor.CmsMemoryMonitor" additivity="false">
 	        <AppenderRef ref="OCMemoryMonitor"/>
+	    </Logger>
+	    <Logger level="info" name="org.opencms.security.CmsLoginAudit.workplace" additivity="false">
+	        <AppenderRef ref="OCWorkplaceLogin"/>
+	    </Logger>
+	    <Logger level="info" name="org.opencms.security.CmsLoginAudit.web" additivity="false">
+	        <AppenderRef ref="OCWebLogin"/>
 	    </Logger>
 	    <Logger level="info" name="org.opencms.security.CmsUserLog" additivity="false">
 	    	<AppenderRef ref="OCUsers" />

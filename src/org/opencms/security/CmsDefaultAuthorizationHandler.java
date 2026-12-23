@@ -166,6 +166,27 @@ public class CmsDefaultAuthorizationHandler extends A_CmsAuthorizationHandler {
         return false;
     }
 
+    private static boolean isWorkplacePath(HttpServletRequest request) {
+
+        String uri = request.getRequestURI();
+        return uri.startsWith(OpenCms.getSystemInfo().getWorkplaceContext())
+            || uri.startsWith(
+                CmsStringUtil.joinPaths(OpenCms.getSystemInfo().getOpenCmsContext(), "/system/workplace"));
+    }
+
+    private static void loginWithAudit(HttpServletRequest request, CmsObject cms, String user, String password)
+    throws CmsException {
+
+        CmsLoginAudit audit = isWorkplacePath(request) ? CmsLoginAudit.WORKPLACE : CmsLoginAudit.WEB;
+        try {
+            cms.loginUser(user, password);
+        } catch (CmsException e) {
+            audit.result(user, request.getRemoteAddr(), e);
+            throw e;
+        }
+        audit.result(user, request.getRemoteAddr(), null);
+    }
+
     /**
      * @see org.opencms.security.I_CmsAuthorizationHandler#getLoginFormURL(java.lang.String, java.lang.String, java.lang.String)
      */
@@ -248,7 +269,7 @@ public class CmsDefaultAuthorizationHandler extends A_CmsAuthorizationHandler {
         // try to login with the given credentials
         cms = OpenCms.initCmsObject(OpenCms.getDefaultUsers().getUserGuest());
         // this will throw an exception if login fails
-        cms.loginUser(userName, pwd);
+        loginWithAudit(request, cms, userName, pwd);
         // register the session into OpenCms and
         // return successful logged in user
         return registerSession(request, cms);
@@ -343,15 +364,11 @@ public class CmsDefaultAuthorizationHandler extends A_CmsAuthorizationHandler {
                 password = token.substring(pos + 1);
             }
             // authentication in the DB
-            cms.loginUser(username, password);
+            loginWithAudit(req, cms, username, password);
 
             // authorization was successful create a session
             HttpSession session = req.getSession(true);
-            String requestUri = req.getRequestURI();
-            boolean isWorkplace = requestUri.startsWith(OpenCms.getSystemInfo().getWorkplaceContext())
-                || requestUri.startsWith(
-                    CmsStringUtil.joinPaths(OpenCms.getSystemInfo().getOpenCmsContext(), "/system/workplace"));
-            isWorkplace = isWorkplace && OpenCms.getRoleManager().hasRole(cms, CmsRole.ELEMENT_AUTHOR);
+            boolean isWorkplace = isWorkplacePath(req) && OpenCms.getRoleManager().hasRole(cms, CmsRole.ELEMENT_AUTHOR);
             LOG.debug("isWorkplace = " + isWorkplace);
             boolean initStartSettings = isWorkplace || shouldUseStartSettingsForHttpBasicAuth(cms, req);
             LOG.debug("initStartSettings = " + initStartSettings);

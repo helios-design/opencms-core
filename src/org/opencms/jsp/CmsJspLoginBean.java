@@ -36,6 +36,7 @@ import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsAuthentificationException;
+import org.opencms.security.CmsLoginAudit;
 import org.opencms.security.CmsUserLog;
 import org.opencms.security.twofactor.CmsSecondFactorInfo;
 
@@ -324,6 +325,7 @@ public class CmsJspLoginBean extends CmsJspActionElement {
             // the login has failed
             m_loginException = e;
         }
+        CmsLoginAudit.WEB.result(userName, getRequest().getRemoteAddr(), m_loginException);
         if (m_loginException == null) {
             // login was successful
             if (LOG.isInfoEnabled()) {

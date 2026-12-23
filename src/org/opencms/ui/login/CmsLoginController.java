@@ -43,6 +43,7 @@ import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsCustomLoginException;
+import org.opencms.security.CmsLoginAudit;
 import org.opencms.security.CmsRole;
 import org.opencms.security.CmsUserLog;
 import org.opencms.security.twofactor.CmsSecondFactorInfo;
@@ -593,9 +594,11 @@ public class CmsLoginController {
     public void onClickLogin() {
 
         String user = m_ui.getUser();
+        String ip = CmsVaadinUtils.getRequest().getRemoteAddr();
         String password = m_ui.getPassword();
         String ou = m_ui.getOrgUnit();
         if (CmsLoginOuSelector.OU_NONE.equals(ou)) {
+            CmsLoginAudit.WORKPLACE.rejected(user, ip);
             displayError(
                 CmsVaadinUtils.getMessageText(Messages.GUI_LOGIN_NO_OU_SELECTED_WARNING_0) + "\n\n",
                 false,
@@ -605,6 +608,7 @@ public class CmsLoginController {
         {
             CmsMessageContainer message = CmsLoginHelper.validateUserAndPasswordNotEmpty(user, password);
             if (message != null) {
+                CmsLoginAudit.WORKPLACE.rejected(user, ip);
                 String errorMessage = message.key(m_params.getLocale());
                 displayError(errorMessage, true, false);
                 return;
@@ -620,6 +624,7 @@ public class CmsLoginController {
             try {
                 userObj = currentCms.readUser(realUser);
             } catch (CmsException e) {
+                CmsLoginAudit.WORKPLACE.result(realUser, ip, e);
                 LOG.warn(e.getLocalizedMessage(), e);
                 CmsMessageContainer message = org.opencms.workplace.Messages.get().container(
                     org.opencms.workplace.Messages.GUI_LOGIN_FAILED_0);
@@ -631,6 +636,7 @@ public class CmsLoginController {
             if (OpenCms.getLoginManager().canLockBecauseOfInactivity(currentCms, userObj)) {
                 boolean locked = null != userObj.getAdditionalInfo().get(KEY_ACCOUNT_LOCKED);
                 if (locked) {
+                    CmsLoginAudit.WORKPLACE.rejected(realUser, ip);
                     displayError(CmsInactiveUserMessages.getLockoutText(A_CmsUI.get().getLocale()), false, false);
                     CmsUserLog.logLoginFailure(currentCms, realUser);
                     return;
@@ -638,7 +644,12 @@ public class CmsLoginController {
             }
 
             CmsObject cloneCms = OpenCms.initCmsObject(currentCms);
-            cloneCms.checkLoginUser(realUser, password);
+            try {
+                cloneCms.checkLoginUser(realUser, password);
+            } catch (CmsException e) {
+                CmsLoginAudit.WORKPLACE.result(realUser, ip, e);
+                throw e;
+            }
 
             String messageToChange = "";
             if (OpenCms.getLoginManager().isPasswordReset(currentCms, userObj)) {
@@ -672,7 +683,15 @@ public class CmsLoginController {
                 // we use another separate CmsObject so we can manually control when it is written to the session info
                 CmsObject loginCms = OpenCms.initCmsObject(currentCms);
                 CmsSecondFactorInfo secondFactorInfo = details.getSecondFactorInfo();
-                loginCms.loginUser(realUser, password, secondFactorInfo);
+                // A second factor may have arrived in a separate request.
+                String loginIp = CmsVaadinUtils.getRequest().getRemoteAddr();
+                try {
+                    loginCms.loginUser(realUser, password, secondFactorInfo);
+                } catch (CmsException e) {
+                    CmsLoginAudit.WORKPLACE.result(realUser, loginIp, e);
+                    throw e;
+                }
+                CmsLoginAudit.WORKPLACE.result(realUser, loginIp, null);
                 CmsUserLog.logLogin(loginCms, realUser);
 
                 if (LOG.isInfoEnabled()) {

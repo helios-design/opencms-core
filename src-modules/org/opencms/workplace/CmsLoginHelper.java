@@ -32,6 +32,7 @@ import org.opencms.file.CmsProject;
 import org.opencms.i18n.CmsEncoder;
 import org.opencms.main.CmsException;
 import org.opencms.main.OpenCms;
+import org.opencms.security.CmsLoginAudit;
 import org.opencms.security.CmsRole;
 import org.opencms.security.CmsSecurityException;
 import org.opencms.site.CmsSite;
@@ -104,13 +105,17 @@ public class CmsLoginHelper extends CmsWorkplace {
     public boolean login(String userName, String password, String projectName, String siteRoot, String resourceName) {
 
         if (getCms().getRequestContext().getCurrentUser().isGuestUser()) {
+            String ip = getJsp().getRequest().getRemoteAddr();
             if (CmsStringUtil.isEmptyOrWhitespaceOnly(userName) || CmsStringUtil.isEmptyOrWhitespaceOnly(password)) {
+                CmsLoginAudit.WORKPLACE.rejected(userName, ip);
                 return false;
             }
             // login the user
             try {
                 getCms().loginUser(userName, password, getCms().getRequestContext().getRemoteAddress());
+                CmsLoginAudit.WORKPLACE.result(userName, ip, null);
             } catch (CmsException e) {
+                CmsLoginAudit.WORKPLACE.result(userName, ip, e);
                 m_loginException = e;
                 return false;
             }
