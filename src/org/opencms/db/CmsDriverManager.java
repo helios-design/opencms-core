@@ -987,6 +987,15 @@ public final class CmsDriverManager implements I_CmsEventListener {
 
         //add this user to the group
         getUserDriver(dbc).createUserInGroup(dbc, user.getId(), group.getId());
+        if (group.isRole() && !group.isVirtual()) {
+            String role = CmsRole.valueOf(group).getRoleName();
+            boolean admin = CmsRole.ROOT_ADMIN.getRoleName().equals(role)
+                || CmsRole.ADMINISTRATOR.getRoleName().equals(role);
+            CmsSecurityIncidentLog.report(
+                admin ? "administrator_granted" : "role_granted",
+                dbc.getRequestContext(),
+                username + " / " + groupname);
+        }
 
         // flush the cache
         if (readRoles) {
@@ -6122,6 +6131,8 @@ public final class CmsDriverManager implements I_CmsEventListener {
             CmsRole.ADMINISTRATOR.forOrgUnit(dbc.getRequestContext().getOuFqn()))) {
             // new user is not Administrator, check if login is currently allowed
             OpenCms.getLoginManager().checkLoginAllowed();
+        } else if (mode == LoginUserMode.standard) {
+            CmsHeliosSecurity.get().limits().administratorLogin(userName, remoteAddress);
         }
 
         if (mode == LoginUserMode.standard) {

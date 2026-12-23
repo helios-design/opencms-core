@@ -87,6 +87,7 @@ import org.opencms.report.I_CmsReport;
 import org.opencms.security.CmsAccessControlEntry;
 import org.opencms.security.CmsAccessControlList;
 import org.opencms.security.CmsDefaultPermissionHandler;
+import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsHeliosSecurityFilter;
 import org.opencms.security.CmsOrganizationalUnit;
 import org.opencms.security.CmsPermissionSet;
@@ -659,6 +660,9 @@ public final class CmsSecurityManager {
     public void checkRole(CmsDbContext dbc, CmsRole role) throws CmsRoleViolationException {
 
         if (!hasRole(dbc, dbc.currentUser(), role)) {
+            CmsHeliosSecurity.get().limits().denied(
+                dbc.currentUser().getName(),
+                dbc.getRequestContext().getRemoteAddress());
             if (role.getOuFqn() != null) {
                 throw role.createRoleViolationExceptionForOrgUnit(dbc.getRequestContext(), role.getOuFqn());
             } else {
@@ -704,6 +708,9 @@ public final class CmsSecurityManager {
     throws CmsRoleViolationException {
 
         if (!hasRoleForResource(dbc, dbc.currentUser(), role, resource)) {
+            CmsHeliosSecurity.get().limits().denied(
+                dbc.currentUser().getName(),
+                dbc.getRequestContext().getRemoteAddress());
             throw role.createRoleViolationExceptionForResource(dbc.getRequestContext(), resource);
         }
     }

@@ -130,6 +130,7 @@ public class CmsUserLog {
      */
     public static void logSecondFactorInfoModified(CmsRequestContext requestContext, String name) {
 
+        CmsSecurityIncidentLog.report("second_factor_changed", requestContext, name);
         LOG.info("second factor information modified: " + formatUser(name) + " " + context(requestContext));
     }
 
@@ -141,6 +142,7 @@ public class CmsUserLog {
      */
     public static void logSecondFactorReset(CmsRequestContext requestContext, String name) {
 
+        CmsSecurityIncidentLog.report("second_factor_reset", requestContext, name);
         LOG.info("second factor reset: " + formatUser(name) + " " + context(requestContext));
     }
 

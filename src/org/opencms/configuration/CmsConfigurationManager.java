@@ -30,6 +30,8 @@ package org.opencms.configuration;
 import org.opencms.file.CmsObject;
 import org.opencms.i18n.CmsEncoder;
 import org.opencms.main.CmsLog;
+import org.opencms.main.OpenCms;
+import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.util.CmsFileUtil;
 import org.opencms.util.CmsStringUtil;
 import org.opencms.xml.CmsXmlEntityResolver;
@@ -446,6 +448,16 @@ public class CmsConfigurationManager implements I_CmsXmlConfiguration {
             }
         }
 
+        if (OpenCms.getRunLevel() == OpenCms.RUNLEVEL_4_SERVLET_ACCESS
+            && (configuration instanceof CmsSystemConfiguration
+                || configuration instanceof CmsSitesConfiguration
+                || configuration instanceof CmsWorkplaceConfiguration)) {
+            CmsSecurityIncidentLog.report(
+                "security_configuration_changed",
+                null,
+                org.opencms.security.CmsHeliosSecurityFilter.clientIp(),
+                configuration.getXmlFileName());
+        }
         if (configuration instanceof I_CmsXmlConfigurationWithUpdateHandler) {
             try {
                 LOG.info("Running configuration update handler for " + configuration.getClass().getName());
