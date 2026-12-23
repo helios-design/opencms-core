@@ -31,6 +31,7 @@ import static org.opencms.security.CmsLoginAudit.quote;
 
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
+import org.opencms.main.OpenCmsServlet;
 import org.opencms.site.CmsSiteManagerImpl;
 import org.opencms.workplace.CmsWorkplace;
 import org.opencms.workplace.CmsWorkplaceLoginHandler;
@@ -65,11 +66,12 @@ public final class CmsSecurityIncidentLog {
         boolean matches = sites.isWorkplaceRequest(request);
         if (!matches
             && request != null
-            && sites.getWorkplaceSiteMatcher() != null
-            && request.getAttribute(LOGGED) == null
-            && LOG.isWarnEnabled()) {
+            && (sites.getWorkplaceSiteMatcher() != null || CmsHeliosSecurity.get().strict)
+            && request.getAttribute(LOGGED) == null) {
             request.setAttribute(LOGGED, Boolean.TRUE);
-            LOG.warn(event(request));
+            String body = event(request);
+            LOG.warn(body);
+            CmsSecurityAlerts.notify("workplace_domain_mismatch", body);
         }
         return matches;
     }
@@ -82,10 +84,52 @@ public final class CmsSecurityIncidentLog {
 
         String login = CmsWorkplaceLoginHandler.LOGIN_HANDLER;
         String workplace = CmsWorkplace.VFS_PATH_WORKPLACE;
-        return path.equals(login)
+        return path.startsWith(OpenCmsServlet.HANDLE_BUILTIN_SERVICE)
+            || path.equals(login)
             || path.startsWith(login + "/")
             || path.equals(workplace.substring(0, workplace.length() - 1))
             || (path.startsWith(workplace) && !path.startsWith(CmsWorkplace.VFS_PATH_RESOURCES));
+    }
+
+    /** Enforces the same policy for UI, legacy and RPC entry points. */
+    public static boolean permitsWorkplace(HttpServletRequest request, boolean multiSite) {
+
+        CmsHeliosSecurity policy = CmsHeliosSecurity.get();
+        if (!checkWorkplaceDomain(request) && (policy.strict || multiSite)) {
+            return false;
+        }
+        if (!request.isSecure() && !CmsHeliosSecurityFilter.localHttp(request)) {
+            report("workplace_insecure_transport", null, request.getRemoteAddr(), request.getServerName());
+            return false;
+        }
+        if (policy.allowlist != null && !policy.allowlist.allows(request.getRemoteAddr())) {
+            report("workplace_ip_denied", null, request.getRemoteAddr(), request.getServerName());
+            return false;
+        }
+        return CmsHeliosSecurityFilter.markWorkplace(request);
+    }
+
+    public static void report(String type, org.opencms.file.CmsRequestContext context, String detail) {
+
+        report(type, context.getCurrentUser().getName(), context.getRemoteAddress(), detail);
+    }
+
+    /** Records a fixed event name and bounded fields, never request parameters or exception text. */
+    public static void report(String type, String user, String ip, String detail) {
+
+        String body = "{\"timestamp\":\""
+            + Instant.now()
+            + "\",\"event\":"
+            + quote(type)
+            + ",\"user\":"
+            + quote(user)
+            + ",\"ip\":"
+            + quote(ip)
+            + ",\"detail\":"
+            + quote(detail)
+            + "}";
+        LOG.warn(body);
+        CmsSecurityAlerts.notify(type, body);
     }
 
     static String event(HttpServletRequest request) {

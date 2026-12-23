@@ -77,6 +77,10 @@ public final class Messages extends A_CmsMessageBundle {
     public static final String ERR_LASTNAME_EMPTY_0 = "ERR_LASTNAME_EMPTY_0";
 
     /** Message constant for key in the resource bundle. */
+    public static final String ERR_REAUTH_0 = "ERR_REAUTH_0";
+
+    public static final String ERR_AUTH_BUSY_0 = "ERR_AUTH_BUSY_0";
+
     public static final String ERR_LOGIN_FAILED_2 = "ERR_LOGIN_FAILED_2";
 
     /** Message constant for key in the resource bundle. */

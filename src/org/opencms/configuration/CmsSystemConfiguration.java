@@ -799,6 +799,8 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
     /** The configured login manager. */
     private CmsLoginManager m_loginManager;
 
+    private final CmsParameterConfiguration m_helios = new CmsParameterConfiguration();
+
     /** The mail settings. */
     private CmsMailSettings m_mailSettings;
 
@@ -922,6 +924,11 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
             LOG.error(Messages.get().getBundle().key(Messages.INIT_EVENTMANAGER_CLASS_INVALID_1, clazz), t);
             return;
         }
+    }
+
+    public void addHeliosSetting(String key, String value) {
+
+        m_helios.put(key, value.trim());
     }
 
     /**
@@ -1167,6 +1174,10 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
         digester.addCallParam("*/" + N_SYSTEM + "/" + N_VALIDATIONHANDLER, 0, A_CLASS);
 
         // add login manager creation rules
+        String setting = "*/system/helios-security/setting";
+        digester.addCallMethod(setting, "addHeliosSetting", 2);
+        digester.addCallParam(setting, 0, A_NAME);
+        digester.addCallParam(setting, 1);
         digester.addCallMethod("*/" + N_LOGINMANAGER, "setLoginManager", 10);
         digester.addCallParam("*/" + N_LOGINMANAGER + "/" + N_DISABLEMINUTES, 0);
         digester.addCallParam("*/" + N_LOGINMANAGER + "/" + N_MAXBADATTEMPTS, 1);
@@ -1769,6 +1780,10 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
             systemElement.add(m_twoFactorConfig.getConfigElement());
         }
 
+        if (!m_helios.isEmpty()) {
+            Element helios = systemElement.addElement("helios-security");
+            m_helios.forEach((key, value) -> helios.addElement("setting").addAttribute(A_NAME, key).setText(value));
+        }
         Element saxImpl = systemElement.addElement(N_SAX_IMPL_SYSTEM_PROPERTIES);
         saxImpl.setText(String.valueOf(m_saxImplProperties));
 
@@ -2315,6 +2330,11 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
     public CmsEventManager getEventManager() {
 
         return m_eventManager;
+    }
+
+    public CmsParameterConfiguration getHeliosSettings() {
+
+        return m_helios;
     }
 
     /**

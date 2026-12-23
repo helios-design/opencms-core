@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Enable workplace-allowlist in opencms-system.xml after adding your management networks.
+     Use one numeric IPv4 or IPv6 address or CIDR per entry, e.g. <allow>192.0.2.0/24</allow>. -->
+<workplace-allowlist>
+    <allow>127.0.0.1</allow>
+    <allow>::1</allow>
+</workplace-allowlist>

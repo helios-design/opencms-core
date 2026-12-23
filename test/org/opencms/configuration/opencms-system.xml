@@ -74,6 +74,10 @@
 		      <pattern>.*/nl_.*</pattern>
 		  </exclude-users>
 		</two-factor-authentication>	
+		<helios-security>
+			<setting name="alert-recipient">test@example.invalid</setting>
+			<setting name="email-alerts">false</setting>
+		</helios-security>
 		<sax-impl-system-properties>true</sax-impl-system-properties>
 		<runtimeproperties>
 			<param name="compatibility.support.oldlocales">false</param>

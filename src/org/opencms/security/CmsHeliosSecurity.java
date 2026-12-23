@@ -1,0 +1,125 @@
+/*
+ * This library is part of OpenCms -
+ * the Open Source Content Management System
+ *
+ * Copyright (c) Alkacon Software GmbH & Co. KG (https://www.alkacon.com)
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * For further information about Alkacon Software, please see the
+ * company website: https://www.alkacon.com
+ *
+ * For further information about OpenCms, please see the
+ * project website: https://www.opencms.org
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ */
+
+package org.opencms.security;
+
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+
+/** Application-scoped policy loaded with the OpenCms system configuration. */
+public final class CmsHeliosSecurity {
+
+    private static volatile CmsHeliosSecurity current = new CmsHeliosSecurity(Map.of(), Path.of("."));
+
+    final boolean strict;
+    final boolean email;
+    final String recipient;
+    final long interval;
+    final long idle;
+    final long lifetime;
+    final long reauth;
+    final CmsWorkplaceAccess allowlist;
+    final CmsAuthenticationLimits limits;
+    final Semaphore hashes;
+
+    CmsHeliosSecurity(Map<String, String> values, Path config) {
+
+        strict = flag(values, "strict-workplace", true);
+        email = flag(values, "email-alerts", true);
+        recipient = values.getOrDefault("alert-recipient", "opsec@heliosdesign.co.za");
+        if (!recipient.matches("[^\\s,;@]+@[^\\s,;@]+")) {
+            throw new IllegalArgumentException("Invalid security alert recipient");
+        }
+        interval = minutes(values, "alert-interval-minutes", 15);
+        idle = minutes(values, "workplace-idle-minutes", 20);
+        lifetime = minutes(values, "workplace-lifetime-minutes", 480);
+        reauth = minutes(values, "reauth-minutes", 15);
+        hashes = new Semaphore(number(values, "max-concurrent-hashes", 8), true);
+        allowlist = flag(values, "workplace-allowlist", false)
+        ? CmsWorkplaceAccess.load(config.resolve("helios-workplace-allowlist.xml"))
+        : null;
+        limits = new CmsAuthenticationLimits(
+            number(values, "failures-per-ip-minute", 20),
+            number(values, "failures-per-account-quarter-hour", 15),
+            minutes(values, "ip-block-minutes", 30),
+            number(values, "resets-per-hour", 3));
+    }
+
+    public static void configure(Map<String, String> values, String config) {
+
+        current = new CmsHeliosSecurity(values, Path.of(config));
+    }
+
+    public static CmsHeliosSecurity get() {
+
+        return current;
+    }
+
+    static Semaphore acquireHash() throws CmsPasswordEncryptionException {
+
+        Semaphore pool = current.hashes;
+        try {
+            if (pool.tryAcquire(250, TimeUnit.MILLISECONDS)) {
+                return pool;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        CmsSecurityIncidentLog.report("hash_capacity_reached", null, CmsHeliosSecurityFilter.clientIp(), null);
+        throw new CmsPasswordEncryptionException(Messages.get().container(Messages.ERR_AUTH_BUSY_0));
+    }
+
+    private static boolean flag(Map<String, String> values, String key, boolean fallback) {
+
+        return switch (values.getOrDefault(key, Boolean.toString(fallback))) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw new IllegalArgumentException("Invalid " + key);
+        };
+    }
+
+    private static long minutes(Map<String, String> values, String key, int fallback) {
+
+        return TimeUnit.MINUTES.toMillis(number(values, key, fallback));
+    }
+
+    private static int number(Map<String, String> values, String key, int fallback) {
+
+        int n = Integer.parseInt(values.getOrDefault(key, Integer.toString(fallback)));
+        if (n < 1 || n > 100000) {
+            throw new IllegalArgumentException("Invalid " + key);
+        }
+        return n;
+    }
+
+    public CmsAuthenticationLimits limits() {
+
+        return limits;
+    }
+}

@@ -104,6 +104,7 @@ import org.opencms.repository.CmsRepositoryManager;
 import org.opencms.rmi.CmsRemoteShellServer;
 import org.opencms.scheduler.CmsScheduleManager;
 import org.opencms.search.CmsSearchManager;
+import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsOrgUnitManager;
 import org.opencms.security.CmsPersistentLoginTokenHandler;
 import org.opencms.security.CmsRole;
@@ -1634,6 +1635,7 @@ public final class OpenCmsCore {
             systemConfiguration.getHistoryVersionsAfterDeletion());
         // set mail configuration
         getSystemInfo().setMailSettings(systemConfiguration.getMailSettings());
+        CmsHeliosSecurity.configure(systemConfiguration.getHeliosSettings(), getSystemInfo().getConfigFolder());
         // set HTTP authentication settings
         getSystemInfo().setHttpAuthenticationSettings(systemConfiguration.getHttpAuthenticationSettings());
         getSystemInfo().setRestrictDetailContents(systemConfiguration.isRestrictDetailContents());

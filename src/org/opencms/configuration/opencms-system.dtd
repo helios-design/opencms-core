@@ -2,6 +2,9 @@
 # The root configuration node is called <opencms> for all OpenCms configurations.
 -->
 <!ELEMENT opencms (system)>
+<!ELEMENT helios-security (setting*)>
+<!ELEMENT setting (#PCDATA)>
+<!ATTLIST setting name CDATA #REQUIRED>
 
 <!--
 # <system> configuration:
@@ -20,6 +23,7 @@
 	loginmanager?,
 	custom-login?,
 	two-factor-authentication?,
+	helios-security?,
 	loginmessage?,
 	sax-impl-system-properties?,
 	runtimeproperties?,
