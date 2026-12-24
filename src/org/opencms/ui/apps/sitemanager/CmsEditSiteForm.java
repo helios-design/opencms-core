@@ -45,6 +45,7 @@ import org.opencms.main.OpenCms;
 import org.opencms.relations.CmsRelation;
 import org.opencms.relations.CmsRelationFilter;
 import org.opencms.security.CmsOrganizationalUnit;
+import org.opencms.security.CmsUploadOutputStream;
 import org.opencms.site.CmsAlternativeSiteRootMapping;
 import org.opencms.site.CmsSSLMode;
 import org.opencms.site.CmsSite;
@@ -224,9 +225,9 @@ public class CmsEditSiteForm extends CmsBasicDialog {
 
             m_os.reset();
             if (!mimeType.startsWith("image")) {
-                return new ByteArrayOutputStream(0);
+                return new CmsUploadOutputStream(OutputStream.nullOutputStream());
             }
-            return m_os;
+            return new CmsUploadOutputStream(m_os);
         }
 
         /**

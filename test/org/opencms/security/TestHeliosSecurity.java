@@ -39,7 +39,11 @@ import org.opencms.test.OpenCmsTestRunner;
 import org.opencms.test.mock.CmsMockHttpServletRequest;
 import org.opencms.test.mock.CmsMockHttpServletResponse;
 import org.opencms.ui.login.CmsTokenValidator;
+import org.opencms.util.CmsRequestUtil;
+import org.opencms.workplace.CmsWorkplaceManager;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -354,6 +358,89 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
         account.setServiceAccount(false);
         admin.writeUser(account);
         assertFalse(admin.readUser(name).isServiceAccount());
+    }
+
+    @Test
+    public void testUploadLimit(@TempDir Path temp) throws Exception {
+
+        String key = "max-file-upload-mb";
+        assertEquals(536870912L, new CmsHeliosSecurity(Map.of(), temp).maxUploadBytes());
+        assertEquals(4294967296L, new CmsHeliosSecurity(Map.of(key, "4096"), temp).maxUploadBytes());
+        for (String invalid : List.of("0", "-1", "512MB", "100001")) {
+            Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> new CmsHeliosSecurity(Map.of(key, invalid), temp));
+        }
+
+        var policy = CmsHeliosSecurity.class.getDeclaredField("current");
+        policy.setAccessible(true);
+        var original = CmsHeliosSecurity.get();
+        try {
+            CmsHeliosSecurity.configure(Map.of(key, "1", "email-alerts", "false"), temp.toString());
+            int limit = 1024 * 1024;
+            CmsWorkplaceManager workplace = new CmsWorkplaceManager();
+            CmsObject guest = OpenCms.initCmsObject("Guest");
+            assertEquals(limit, workplace.getFileBytesMaxUploadSize(guest));
+            workplace.setFileMaxUploadSize("32");
+            assertEquals(32768L, workplace.getFileBytesMaxUploadSize(guest));
+            assertEquals(limit, workplace.getFileBytesMaxUploadSize(getCmsObject()));
+            workplace.setFileMaxUploadSize("4194304");
+            assertEquals(limit, workplace.getFileBytesMaxUploadSize(guest));
+
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (var upload = new CmsUploadOutputStream(bytes)) {
+                upload.write(new byte[limit - 1]);
+                upload.write(1);
+                Assertions.assertThrows(IOException.class, () -> upload.write(1));
+                assertEquals(limit, bytes.size());
+            }
+            Path file = temp.resolve("oversize.zip");
+            Files.writeString(file, "previous");
+            try (var upload = new CmsUploadOutputStream(file.toFile())) {
+                upload.write(1);
+                Assertions.assertThrows(IOException.class, () -> upload.write(new byte[limit]));
+            }
+            assertEquals("previous", Files.readString(file));
+            try (var upload = new CmsUploadOutputStream(file.toFile())) {
+                upload.write(new byte[limit]);
+            }
+            assertEquals(limit, Files.size(file));
+
+            String part = "--upload\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\n\r\n";
+            String exact = part + "x".repeat(limit) + "\r\n";
+            String end = "--upload--\r\n";
+            var request = new CmsMockHttpServletRequest() {
+
+                @Override
+                public int getContentLength() {
+
+                    return -1;
+                }
+
+                @Override
+                public long getContentLengthLong() {
+
+                    return -1;
+                }
+
+                @Override
+                public String getContentType() {
+
+                    return "multipart/form-data; boundary=upload";
+                }
+            }.withMethod("POST");
+            request.withJsonBody(exact + exact + end);
+            var items = CmsRequestUtil.readMultipartFileItems(request, temp.toString());
+            assertEquals(2, items.size());
+            for (var item : items) {
+                assertEquals(limit, item.getSize());
+                item.delete();
+            }
+            request.withJsonBody(part + "x".repeat(limit + 1) + "\r\n" + end);
+            assertTrue(CmsRequestUtil.readMultipartFileItems(request, temp.toString()).isEmpty());
+        } finally {
+            policy.set(null, original);
+        }
     }
 
     @Test

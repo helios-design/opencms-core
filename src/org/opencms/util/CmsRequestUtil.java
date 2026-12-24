@@ -36,6 +36,8 @@ import org.opencms.json.JSONObject;
 import org.opencms.jsp.CmsJspActionElement;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
+import org.opencms.security.CmsHeliosSecurity;
+import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.site.CmsSiteMatcher;
 
 import java.io.IOException;
@@ -53,6 +55,7 @@ import java.util.Map.Entry;
 
 import org.apache.commons.fileupload2.core.DiskFileItem;
 import org.apache.commons.fileupload2.core.DiskFileItemFactory;
+import org.apache.commons.fileupload2.core.FileUploadByteCountLimitException;
 import org.apache.commons.fileupload2.core.FileUploadException;
 import org.apache.commons.fileupload2.jakarta.servlet5.JakartaServletDiskFileUpload;
 import org.apache.commons.fileupload2.jakarta.servlet5.JakartaServletFileUpload;
@@ -913,6 +916,7 @@ public final class CmsRequestUtil {
         builder.setPath(tempFolderPath);
         DiskFileItemFactory factory = builder.get();
         JakartaServletDiskFileUpload fu = new JakartaServletDiskFileUpload(factory);
+        fu.setMaxFileSize(CmsHeliosSecurity.get().maxUploadBytes());
         // set encoding to correctly handle special chars (e.g. in filenames)
         fu.setHeaderCharset(Charset.forName(request.getCharacterEncoding()));
         List<DiskFileItem> result = new ArrayList<DiskFileItem>();
@@ -921,6 +925,8 @@ public final class CmsRequestUtil {
             if (items != null) {
                 result = items;
             }
+        } catch (FileUploadByteCountLimitException e) {
+            CmsSecurityIncidentLog.report("upload_size_exceeded", null, request.getRemoteAddr(), null);
         } catch (FileUploadException e) {
             LOG.error(Messages.get().getBundle().key(Messages.LOG_PARSE_MULIPART_REQ_FAILED_0), e);
         }

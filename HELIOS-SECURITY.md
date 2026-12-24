@@ -135,11 +135,19 @@ The incident log is `opencms-security-incidents.log`. Monitor denied JSP writes,
 
 The defaults are `email-alerts=true`, `alert-recipient=opsec@heliosdesign.co.za` and `alert-interval-minutes=15`. Every denied JSP operation is logged. The first event of each type queues email in servlet mode. The next eligible event includes the count suppressed since the previous alert. There is no scheduled digest. Delivery is best effort. Monitor queue and SMTP errors. No real recipient is contacted by the local SMTP test.
 
-## Upload review (3.3)
+## File upload limit (3.3)
 
-The Workplace upload path checks the destination folder and supports a per-file limit and pluggable scanning. The distributed opencms-workplace.xml enables all types at the root, sets maxfileuploadsize to -1 and has no scanner. VFS managers are exempt from the application file size limit. With a scanner configured, the upload bean checks files and ZIP entries selected for extraction. Scanner errors and unreadable archives during inspection now stop the upload. A working production scanner has not been verified.
+Set the maximum size of each uploaded file in the existing `<helios-security>` section of `WEB-INF/config/opencms-system.xml`. Restart each OpenCms node after changing it.
 
-Set a positive file limit in KB and an independent request limit at the proxy. Use server-side type allowlists and content validation. Reject or sanitize active SVG. Limit expanded archive bytes, nesting, paths and entry count. Confirm these controls independently for module imports, custom endpoints and other upload paths. The review did not establish comprehensive enforcement of these limits or content checks.
+```xml
+<setting name="max-file-upload-mb">512</setting>
+```
+
+The default is **512 MB per file** (536,870,912 bytes), including when the setting is absent. Use a whole number from 1 to 100000 in units of 1,048,576 bytes. Invalid values prevent policy initialization. The limit applies to all roles, including administrators and VFS managers. It covers Workplace uploads and replacements, multipart forms, alias and user imports, module and database uploads, and WebDAV when enabled.
+
+Lower limits still apply. In `opencms-workplace.xml`, a positive `maxfileuploadsize` in KB can reduce the limit for users without the VFS manager role. The default `-1` leaves the Helios limit in effect. UGC forms can set a lower `MaxUploadSize`. Browser, proxy and server limits may also be lower. Set a separate total request limit at the proxy, allowing for multipart overhead and multiple files.
+
+The per-file limit measures the uploaded archive before extraction. Limit expanded bytes, nesting, paths and entry count separately. The Workplace upload path checks the destination folder and supports pluggable scanning. The distributed configuration enables all types at the root and has no scanner. With a scanner configured, the upload bean checks files and ZIP entries selected for extraction. Scanner errors and unreadable archives during inspection stop the upload. A working production scanner has not been verified. Use server-side type allowlists and content validation. Reject or sanitize active SVG. Check custom endpoints independently.
 
 ## Response headers (recommendation only)
 

@@ -29,12 +29,12 @@ package org.opencms.ui.apps.modules;
 
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
+import org.opencms.security.CmsUploadOutputStream;
 import org.opencms.ui.components.CmsAutoItemCreatingComboBox;
 import org.opencms.util.CmsStringUtil;
 
 import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 
 import org.apache.commons.logging.Log;
@@ -120,8 +120,8 @@ public class CmsModuleImportForm extends A_CmsModuleImportForm {
                                 processFileName(file.getFileName()));
                             m_importFile = new CmsModuleImportFile(path);
                             try {
-                                return new FileOutputStream(m_importFile.getPath());
-                            } catch (FileNotFoundException e) {
+                                return new CmsUploadOutputStream(new File(m_importFile.getPath()));
+                            } catch (IOException e) {
                                 throw new RuntimeException(e); // shouldn't happen, but if it does, there is no point in continuing
                             }
                         }
@@ -213,8 +213,8 @@ public class CmsModuleImportForm extends A_CmsModuleImportForm {
 
                 m_importFile = new CmsModuleImportFile(path);
                 try {
-                    return new FileOutputStream(m_importFile.getPath());
-                } catch (FileNotFoundException e) {
+                    return new CmsUploadOutputStream(new File(m_importFile.getPath()));
+                } catch (IOException e) {
                     throw new RuntimeException(e); // shouldn't happen, but if it does, there is no point in continuing
                 }
             }

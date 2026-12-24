@@ -65,6 +65,7 @@
             <!-- HTTP development override is startup-only. See HELIOS-SECURITY.md. -->
             <setting name="workplace-allowlist">false</setting>
             <setting name="max-concurrent-hashes">8</setting>
+            <setting name="max-file-upload-mb">512</setting>
             <setting name="failures-per-ip-minute">20</setting>
             <setting name="failures-per-account-quarter-hour">15</setting>
             <setting name="ip-block-minutes">30</setting>

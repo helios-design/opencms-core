@@ -45,6 +45,7 @@ import org.opencms.gwt.shared.alias.CmsAliasTableRow;
 import org.opencms.gwt.shared.alias.CmsRewriteAliasTableRow;
 import org.opencms.main.CmsException;
 import org.opencms.main.OpenCms;
+import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.util.CmsUUID;
 
 import java.util.ArrayList;
@@ -94,6 +95,7 @@ public class CmsAliasBulkEditHelper {
 
         DiskFileItemFactory factory = DiskFileItemFactory.builder().get();
         JakartaServletDiskFileUpload upload = new JakartaServletDiskFileUpload(factory);
+        upload.setMaxFileSize(CmsHeliosSecurity.get().maxUploadBytes());
         @SuppressWarnings("unchecked")
         List<DiskFileItem> items = upload.parseRequest(request);
         byte[] data = null;

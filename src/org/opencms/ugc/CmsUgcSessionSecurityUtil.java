@@ -30,6 +30,7 @@ package org.opencms.ugc;
 import org.opencms.file.CmsObject;
 import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
+import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.ugc.shared.CmsUgcConstants;
 import org.opencms.ugc.shared.CmsUgcException;
 
@@ -101,12 +102,11 @@ public class CmsUgcSessionSecurityUtil {
             throw new CmsUgcException(CmsUgcConstants.ErrorCode.errNoUploadAllowed, message);
         }
 
-        if (config.getMaxUploadSize().isPresent()) {
-            if (config.getMaxUploadSize().get().longValue() < size) {
-                String message = Messages.get().container(Messages.ERR_UPLOAD_TOO_BIG_1, name).key(
-                    cms.getRequestContext().getLocale());
-                throw new CmsUgcException(CmsUgcConstants.ErrorCode.errMaxUploadSizeExceeded, message);
-            }
+        long limit = CmsHeliosSecurity.get().maxUploadBytes();
+        if (size > Math.min(limit, config.getMaxUploadSize().or(limit))) {
+            String message = Messages.get().container(Messages.ERR_UPLOAD_TOO_BIG_1, name).key(
+                cms.getRequestContext().getLocale());
+            throw new CmsUgcException(CmsUgcConstants.ErrorCode.errMaxUploadSizeExceeded, message);
         }
 
         if (config.getValidExtensions().isPresent()) {
