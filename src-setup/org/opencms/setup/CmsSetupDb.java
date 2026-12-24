@@ -27,8 +27,11 @@
 
 package org.opencms.setup;
 
+import org.opencms.configuration.CmsSystemConfiguration;
+import org.opencms.db.CmsDbPoolV11;
 import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
+import org.opencms.main.CmsSystemInfo;
 import org.opencms.util.CmsDataTypeUtil;
 import org.opencms.util.CmsStringUtil;
 
@@ -39,6 +42,7 @@ import java.io.IOException;
 import java.io.LineNumberReader;
 import java.io.Reader;
 import java.io.StringReader;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -49,6 +53,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.StringTokenizer;
 
 import org.apache.commons.logging.Log;
@@ -578,7 +583,24 @@ public class CmsSetupDb extends Object {
                 DbPwd = null;
             }
             Class.forName(DbDriver).newInstance();
-            m_con = DriverManager.getConnection(jdbcUrl, DbUser, DbPwd);
+            if ("org.mariadb.jdbc.Driver".equals(DbDriver)) {
+                String override = System.getProperty(CmsSystemInfo.CONFIG_FOLDER_PROPERTY);
+                Path config = CmsStringUtil.isEmpty(override)
+                ? Path.of(m_basePath, CmsSystemInfo.FOLDER_WEBINF, CmsSystemInfo.FOLDER_CONFIG_DEFAULT)
+                : Path.of(override);
+                Properties properties = CmsDbPoolV11.getMariaDbTlsProperties(
+                    jdbcUrl,
+                    CmsSystemConfiguration.readSecretStore(config));
+                if (DbUser != null) {
+                    properties.setProperty("user", DbUser);
+                }
+                if (DbPwd != null) {
+                    properties.setProperty("password", DbPwd);
+                }
+                m_con = DriverManager.getConnection(jdbcUrl, properties);
+            } else {
+                m_con = DriverManager.getConnection(jdbcUrl, DbUser, DbPwd);
+            }
             LOG.info("OpenCms setup connection established: " + m_con);
             LOG.info(" [autocommit: " + m_con.getAutoCommit() + "]");
         } catch (ClassNotFoundException e) {

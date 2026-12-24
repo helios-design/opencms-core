@@ -65,7 +65,7 @@ public abstract class A_CmsUpdateDBPart implements I_CmsUpdateDBPart {
 
         m_poolData = new HashMap<String, String>(dbPoolData);
 
-        CmsSetupDb setupDb = new CmsSetupDb(null);
+        CmsSetupDb setupDb = new CmsSetupDb(m_poolData.get("webapp"));
         try {
             setupDb.setConnection(
                 m_poolData.get("driver"),

@@ -1031,19 +1031,9 @@ public class CmsUpdateBean extends CmsSetupBean {
                     String parameterKey = mysqlkey + ".jdbcUrl.params";
                     String currentParameter = properties.get(parameterKey);
                     String modifiedParameter = currentParameter;
-                    if (modifiedParameter == null) {
-                        modifiedParameter = "";
-                    }
-                    if (!modifiedParameter.contains("serverTimezone")) {
-                        String parameterSeperator = "?";
-                        if (modifiedParameter.contains("?")) {
-                            parameterSeperator = "&";
-                        }
-                        modifiedParameter = currentParameter + parameterSeperator + "serverTimezone=UTC";
-                    }
-                    if (modifiedParameter.contains("useSSL=false")
-                        && !modifiedParameter.contains("allowPublicKeyRetrieval")) {
-                        modifiedParameter = currentParameter + "&" + "allowPublicKeyRetrieval=true";
+                    if (CmsStringUtil.isEmpty(currentParameter)
+                        || "?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC".equals(currentParameter)) {
+                        modifiedParameter = "?sslMode=verify-full";
                     }
                     if (!Objects.equal(modifiedParameter, currentParameter)) {
                         modifiedElements.put(parameterKey, modifiedParameter);

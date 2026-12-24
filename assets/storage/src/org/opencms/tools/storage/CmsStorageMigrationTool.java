@@ -1032,7 +1032,8 @@ public final class CmsStorageMigrationTool {
                 org.opencms.db.generic.CmsSqlManager sqlManager = CmsStorageToolSupport.createSqlManager(properties);
                 CmsStorageToolSupport.DatabaseConfiguration database = CmsStorageToolSupport.readDatabaseConfiguration(
                     properties,
-                    commandLine.m_driverJars);
+                    commandLine.m_driverJars,
+                    commandLine.m_propertiesPath.toAbsolutePath().getParent());
                 CmsStorageToolSupport.ToolSqlManager toolSqlManager = new CmsStorageToolSupport.ToolSqlManager(
                     sqlManager,
                     () -> CmsStorageToolSupport.openConnection(database));

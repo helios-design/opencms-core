@@ -74,11 +74,35 @@ Make sure Tomcat does unpack the war file and creates the `{CATALINA_HOME}/webap
 The default configuration of your Servlet container may prevent it from unpacking the deployed `*.war` file.
 If so, you must manually unpack the `opencms.war` file.
 
+### Configure MariaDB TLS with the OpenCms secret store
+
+Before starting the wizard, automatic setup, an upgrade or Tomcat, provision a dedicated PKCS12 trust store containing the approved RDS root CAs at `/etc/opencms/rds/roots.p12`. No TLS environment variables are required. Continue using the usual OpenCms database username and password fields.
+
+1. If your installation already has a secret provider, keep it and add the keys below using its normal procedure. The provider must supply secrets during `initConfiguration()`, before database or VFS access. A VFS-only provider cannot supply this password.
+2. If `WEB-INF/config/opencms-system.xml` contains the empty `<secret-store />`, replace that element in the installation configuration with the following built-in file provider. Use the same configuration for setup and runtime. Standalone storage tools read the XML beside their `opencms.properties`.
+
+```xml
+<secret-store class="org.opencms.security.CmsRfsSecretStore">
+    <param name="path">/etc/opencms/secrets.properties</param>
+</secret-store>
+```
+
+3. For this file provider, create the referenced file outside the web root using a protected editor. Replace the placeholder with the password used to create the PKCS12 store. The second key is optional and shows its default.
+
+```properties
+db.tls.trustStorePassword=<PKCS12_PASSWORD>
+db.tls.trustStore=/etc/opencms/rds/roots.p12
+```
+
+The example provider reads Java properties in plaintext. Escape backslashes and leading spaces according to Java properties syntax. If your existing provider uses encryption, keep using its encrypted format. Restrict the directory and files to authorized operators and the service account, for example owner root, dedicated service group, directory mode 0750 and file mode 0640. Keep credentials out of XML, source control, the WAR and JDBC URLs. Do not enable HikariCP configuration debugging.
+
+4. Use the actual RDS instance DNS endpoint in `jdbc:mariadb://<RDS_ENDPOINT>:3306/` and enter `opencms` as the database. For existing pools use `jdbc:mariadb://<RDS_ENDPOINT>:3306/opencms` and `db.pool.default.jdbcUrl.params=?sslMode=verify-full`. Remove legacy URL options. Restart Tomcat after changing the secret or trust store so the pool reloads both. Missing credentials or an invalid trust store prevent connection.
+
 ### Follow the setup wizard
 
 Start the setup wizard by pointing your browser to `http://localhost:8080/opencms/setup/`.
 Follow the instructions in the OpenCms setup wizard.
-For typical installations using MariaDB/MySQL and Tomcat on the same server, the default settings are sufficient.
+For MariaDB/MySQL, complete the TLS configuration above first.
 
 A detailed explanation of the various setup wizard options is available in the [getting started guide](https://documentation.opencms.org/opencms-documentation/introduction/get-started/).
 

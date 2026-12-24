@@ -28,7 +28,10 @@
 package org.opencms.tools.storage;
 
 import org.opencms.configuration.CmsParameterConfiguration;
+import org.opencms.configuration.CmsSystemConfiguration;
 import org.opencms.db.CmsDbContext;
+import org.opencms.db.CmsDbPoolV11;
+import org.opencms.security.I_CmsSecretStore;
 import org.opencms.util.CmsStringUtil;
 
 import java.io.File;
@@ -56,6 +59,9 @@ final class CmsStorageToolSupport {
      * Database connection configuration.<p>
      */
     static class DatabaseConfiguration {
+
+        /** Secret store for MariaDB TLS. */
+        I_CmsSecretStore m_secrets;
 
         /** JDBC driver class. */
         String m_driverClass;
@@ -227,19 +233,18 @@ final class CmsStorageToolSupport {
     static Connection openConnection(DatabaseConfiguration configuration) {
 
         try {
+            Properties properties = "org.mariadb.jdbc.Driver".equals(configuration.m_driverClass)
+            ? CmsDbPoolV11.getMariaDbTlsProperties(configuration.m_jdbcUrl, configuration.m_secrets)
+            : new Properties();
+            properties.setProperty("user", configuration.m_user);
+            properties.setProperty("password", configuration.m_password);
             try {
-                return DriverManager.getConnection(
-                    configuration.m_jdbcUrl,
-                    configuration.m_user,
-                    configuration.m_password);
+                return DriverManager.getConnection(configuration.m_jdbcUrl, properties);
             } catch (SQLException e) {
                 java.sql.Driver driver = (java.sql.Driver)Class.forName(
                     configuration.m_driverClass,
                     true,
                     configuration.m_driverClassLoader).newInstance();
-                Properties properties = new Properties();
-                properties.setProperty("user", configuration.m_user);
-                properties.setProperty("password", configuration.m_password);
                 Connection result = driver.connect(configuration.m_jdbcUrl, properties);
                 if (result == null) {
                     throw e;
@@ -258,12 +263,16 @@ final class CmsStorageToolSupport {
      *
      * @param properties the OpenCms properties
      * @param driverJars additional driver jars
+     * @param configDirectory directory containing the OpenCms configuration
      *
      * @return the database configuration
      *
      * @throws Exception if loading the JDBC driver fails
      */
-    static DatabaseConfiguration readDatabaseConfiguration(CmsParameterConfiguration properties, List<Path> driverJars)
+    static DatabaseConfiguration readDatabaseConfiguration(
+        CmsParameterConfiguration properties,
+        List<Path> driverJars,
+        Path configDirectory)
     throws Exception {
 
         String poolUrl = properties.getString("db.vfs.pool", "opencms:default");
@@ -271,6 +280,9 @@ final class CmsStorageToolSupport {
         String prefix = "db.pool." + poolName + ".";
         DatabaseConfiguration result = new DatabaseConfiguration();
         result.m_driverClass = requireProperty(properties, prefix + "jdbcDriver");
+        if ("org.mariadb.jdbc.Driver".equals(result.m_driverClass)) {
+            result.m_secrets = CmsSystemConfiguration.readSecretStore(configDirectory);
+        }
         result.m_driverClassLoader = createDriverClassLoader(driverJars);
         Class.forName(result.m_driverClass, true, result.m_driverClassLoader);
         result.m_jdbcUrl = requireProperty(properties, prefix + "jdbcUrl")

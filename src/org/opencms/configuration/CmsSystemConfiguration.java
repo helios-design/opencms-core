@@ -74,6 +74,7 @@ import org.opencms.xml.CmsXmlUtils;
 import org.opencms.xml.containerpage.CmsADECacheSettings;
 import org.opencms.xml.xml2json.I_CmsApiAuthorizationHandler;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -880,6 +881,42 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
     private I_CmsWorkflowManager m_workflowManager;
 
     /**
+     * Loads only the configured secret provider before OpenCms startup, without a VFS or database.
+     *
+     * @param configDirectory the directory containing opencms-system.xml
+     * @return the configured store, initialized through initConfiguration()
+     */
+    public static I_CmsSecretStore readSecretStore(Path configDirectory) {
+
+        try {
+            Digester digester = new Digester();
+            digester.setUseContextClassLoader(true);
+            digester.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+            digester.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            digester.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            CmsSystemConfiguration configuration = new CmsSystemConfiguration();
+            digester.push(configuration);
+            addSecretStoreRules(digester);
+            String param = "opencms/system/secret-store/param";
+            digester.addCallMethod(param, I_CmsConfigurationParameterHandler.ADD_PARAMETER_METHOD, 2);
+            digester.addCallParam(param, 0, A_NAME);
+            digester.addCallParam(param, 1);
+            digester.parse(configDirectory.resolve(DEFAULT_XML_FILE_NAME).toFile());
+            return configuration.getSecretStore();
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not initialize the secret store from opencms-system.xml");
+        }
+    }
+
+    private static void addSecretStoreRules(Digester digester) {
+
+        String path = "*/" + N_SYSTEM + "/" + N_SECRET_STORE;
+        digester.addObjectCreate(path, CmsNullSecretStore.class.getName(), A_CLASS);
+        digester.addCallMethod(path, I_CmsConfigurationParameterHandler.INIT_CONFIGURATION_METHOD);
+        digester.addSetNext(path, "setSecretStore");
+    }
+
+    /**
      * Adds an ADE configuration parameter.<p>
      *
      * @param name the parameter name
@@ -1602,11 +1639,7 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
         String credentialsResolverPath = "*/" + N_SYSTEM + "/" + N_CREDENTIALS_RESOLVER;
         digester.addCallMethod(credentialsResolverPath, "setCredentialsResolver", 0);
 
-        digester.addObjectCreate("*/" + N_SYSTEM + "/" + N_SECRET_STORE, CmsNullSecretStore.class.getName(), A_CLASS);
-        digester.addCallMethod(
-            "*/" + N_SYSTEM + "/" + N_SECRET_STORE,
-            I_CmsConfigurationParameterHandler.INIT_CONFIGURATION_METHOD);
-        digester.addSetNext("*/" + N_SYSTEM + "/" + N_SECRET_STORE, "setSecretStore");
+        addSecretStoreRules(digester);
 
         digester.addCallMethod("*/" + N_SYSTEM + "/" + N_RESTRICT_DETAIL_CONTENTS, "setRestrictDetailContents", 1);
         digester.addCallParam("*/" + N_SYSTEM + "/" + N_RESTRICT_DETAIL_CONTENTS, 0);

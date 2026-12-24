@@ -31,6 +31,7 @@ import org.opencms.configuration.CmsParameterConfiguration;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.I_CmsCredentialsResolver;
+import org.opencms.security.I_CmsSecretStore;
 import org.opencms.util.CmsStringUtil;
 
 import java.sql.Connection;
@@ -264,6 +265,15 @@ public final class CmsDbPoolV11 {
         hikariProps.put("registerMbeans", "true");
         HikariConfig result = new HikariConfig(hikariProps);
 
+        if ("org.mariadb.jdbc.Driver".equals(driver) || "org.mariadb.jdbc.Driver".equals(result.getDriverClassName())) {
+            Properties tls = getMariaDbTlsProperties(result.getJdbcUrl(), OpenCms.getSecretStore());
+            for (String name : tls.stringPropertyNames()) {
+                if (result.getDataSourceProperties().containsKey(name)) {
+                    throw new IllegalArgumentException("Conflicting MariaDB TLS property");
+                }
+                result.addDataSourceProperty(name, tls.getProperty(name));
+            }
+        }
         result.setPoolName(poolName.replace(":", "_"));
         return result;
     }
@@ -276,6 +286,39 @@ public final class CmsDbPoolV11 {
     public static String getDefaultDbPoolName() {
 
         return OPENCMS_DEFAULT_POOL_NAME;
+    }
+
+    /**
+     * Supplies MariaDB TLS options independently of the configured database credentials.
+     *
+     * @param url the complete JDBC URL
+     * @param secrets the configured OpenCms secret store
+     * @return the secure driver settings
+     */
+    public static Properties getMariaDbTlsProperties(String url, I_CmsSecretStore secrets) {
+
+        if ((url == null)
+            || !url.matches("jdbc:mariadb://[a-zA-Z0-9.-]+(:[0-9]+)?/[a-zA-Z0-9_-]*([?]sslMode=verify-full)?")) {
+            throw new IllegalArgumentException("Expected a MariaDB JDBC URL without custom parameters");
+        }
+        String password = secrets == null ? null : secrets.getSecret("db.tls.trustStorePassword");
+        if (CmsStringUtil.isEmptyOrWhitespaceOnly(password)) {
+            throw new IllegalStateException("Missing OpenCms secret db.tls.trustStorePassword");
+        }
+        Properties properties = new Properties();
+        properties.setProperty("sslMode", "verify-full");
+        properties.setProperty("enabledSslProtocolSuites", "TLSv1.3,TLSv1.2");
+        String path = secrets.getSecret("db.tls.trustStore");
+        properties.setProperty("trustStore", CmsStringUtil.isEmpty(path) ? "/etc/opencms/rds/roots.p12" : path);
+        properties.setProperty("trustStoreType", "PKCS12");
+        properties.setProperty("trustStorePassword", password);
+        properties.setProperty("fallbackToSystemTrustStore", "false");
+        properties.setProperty("allowPublicKeyRetrieval", "false");
+        properties.setProperty("allowLocalInfile", "false");
+        properties.setProperty("connectTimeout", "10000");
+        properties.setProperty("connectionTimeZone", "+00:00");
+        properties.setProperty("forceConnectionTimeZoneToSession", "true");
+        return properties;
     }
 
     /**

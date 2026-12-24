@@ -96,6 +96,8 @@
 
 	</Appenders>
 	<Loggers>
+	    <!-- Hikari configuration debug output includes driver-specific TLS properties. -->
+	    <Logger level="info" name="com.zaxxer.hikari.HikariConfig"/>
 	    <Logger level="error" name="com.vaadin"/>
 	    <Logger level="error" name="org.opencms"/>
 	    <Logger level="info" name="org.opencms.db.log"/>

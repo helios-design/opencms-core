@@ -240,6 +240,7 @@ public class CmsUpdateDBManager {
             List<String> pools = CmsStringUtil.splitAsList(props.get("db.pools"), ',');
             for (String pool : pools) {
                 Map<String, String> data = new HashMap<String, String>();
+                data.put("webapp", updateBean.getWebAppRfsPath());
                 data.put("driver", props.get("db.pool." + pool + ".jdbcDriver"));
                 data.put("url", props.get("db.pool." + pool + ".jdbcUrl"));
                 data.put("params", props.get("db.pool." + pool + ".jdbcUrl.params"));
@@ -301,7 +302,7 @@ public class CmsUpdateDBManager {
         double currentVersion = 8.5;
         m_detectedVersion = 8.5;
 
-        CmsSetupDb setupDb = new CmsSetupDb(null);
+        CmsSetupDb setupDb = new CmsSetupDb(m_dbPools.get(pool).get("webapp"));
 
         try {
             setupDb.setConnection(
@@ -481,7 +482,7 @@ public class CmsUpdateDBManager {
     protected void getMySqlEngine(Map<String, String> dbPoolData) {
 
         String engine = "MYISAM";
-        CmsSetupDb setupDb = new CmsSetupDb(null);
+        CmsSetupDb setupDb = new CmsSetupDb(dbPoolData.get("webapp"));
         CmsSetupDBWrapper db = null;
         try {
             setupDb.setConnection(
@@ -517,7 +518,7 @@ public class CmsUpdateDBManager {
 
         String dataTablespace = "users";
         String indexTablespace = "users";
-        CmsSetupDb setupDb = new CmsSetupDb(null);
+        CmsSetupDb setupDb = new CmsSetupDb(dbPoolData.get("webapp"));
 
         try {
             setupDb.setConnection(
@@ -572,7 +573,7 @@ public class CmsUpdateDBManager {
 
         String dataTablespace = "pg_default";
         String indexTablespace = "pg_default";
-        CmsSetupDb setupDb = new CmsSetupDb(null);
+        CmsSetupDb setupDb = new CmsSetupDb(dbPoolData.get("webapp"));
 
         try {
             setupDb.setConnection(
@@ -718,7 +719,7 @@ public class CmsUpdateDBManager {
     protected boolean needsStorageSchemaUpdate() {
 
         String pool = "default";
-        CmsSetupDb setupDb = new CmsSetupDb(null);
+        CmsSetupDb setupDb = new CmsSetupDb(m_dbPools.get(pool).get("webapp"));
 
         try {
             setupDb.setConnection(
