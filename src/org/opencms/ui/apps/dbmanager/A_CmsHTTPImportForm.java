@@ -28,11 +28,11 @@
 package org.opencms.ui.apps.dbmanager;
 
 import org.opencms.main.OpenCms;
-import org.opencms.security.CmsUploadOutputStream;
 import org.opencms.util.CmsStringUtil;
 
 import java.io.File;
-import java.io.IOException;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.OutputStream;
 
 import com.vaadin.v7.ui.Label;
@@ -109,8 +109,8 @@ public abstract class A_CmsHTTPImportForm extends A_CmsImportForm {
                 rfsFile.getParentFile().mkdirs();
                 m_importFile = new CmsImportFile(path);
                 try {
-                    return new CmsUploadOutputStream(rfsFile);
-                } catch (IOException e) {
+                    return new FileOutputStream(m_importFile.getPath());
+                } catch (FileNotFoundException e) {
                     throw new RuntimeException(e); // shouldn't happen, but if it does, there is no point in continuing
                 }
             }

@@ -35,7 +35,6 @@ import org.opencms.main.CmsLog;
 import org.opencms.repository.CmsPropertyName;
 import org.opencms.repository.I_CmsRepositoryItem;
 import org.opencms.repository.I_CmsRepositorySession;
-import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsPermissionViolationException;
 import org.opencms.util.CmsFileUtil;
 import org.opencms.util.CmsStringUtil;
@@ -53,8 +52,6 @@ import java.util.Optional;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
-import org.apache.commons.fileupload2.core.FileUploadByteCountLimitException;
-import org.apache.commons.io.input.BoundedInputStream;
 import org.apache.commons.logging.Log;
 import org.apache.jackrabbit.webdav.DavCompliance;
 import org.apache.jackrabbit.webdav.DavException;
@@ -153,25 +150,10 @@ public class CmsDavResource implements DavResource {
         }
         try {
             if (stream != null) {
-                long limit = CmsHeliosSecurity.get().maxUploadBytes();
-                // Probe for an extra byte at the boundary so an exact-size upload still succeeds.
-                InputStream bounded = BoundedInputStream.builder().setInputStream(stream).setMaxCount(
-                    limit).setOnMaxCount((max, count) -> {
-                        if (stream.read() != -1) {
-                            throw new FileUploadByteCountLimitException(
-                                "Upload too large",
-                                limit + 1,
-                                limit,
-                                null,
-                                null);
-                        }
-                    }).get();
-                session.save(childPath, bounded, true);
+                session.save(childPath, stream, true);
             } else {
                 session.create(childPath);
             }
-        } catch (FileUploadByteCountLimitException e) {
-            throw new DavException(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
         } catch (CmsException e) {
             LOG.error(e.getLocalizedMessage(), e);
             throw new DavException(CmsDavUtil.getStatusForException(e), e);

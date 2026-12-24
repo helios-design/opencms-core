@@ -68,7 +68,6 @@ import org.opencms.main.OpenCms;
 import org.opencms.module.CmsModule;
 import org.opencms.module.CmsModuleManager;
 import org.opencms.relations.CmsCategoryService;
-import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsOrganizationalUnit;
 import org.opencms.security.CmsPermissionSet;
 import org.opencms.security.CmsPermissionViolationException;
@@ -1196,13 +1195,13 @@ public final class CmsWorkplaceManager implements I_CmsLocaleHandler, I_CmsEvent
      */
     public long getFileBytesMaxUploadSize(CmsObject cms) {
 
-        long limit = CmsHeliosSecurity.get().maxUploadBytes();
-        int workplaceKb = getFileMaxUploadSize();
-        // VFS managers are exempt only from the legacy Workplace setting.
-        if ((workplaceKb > 0) && !OpenCms.getRoleManager().hasRole(cms, CmsRole.VFS_MANAGER)) {
-            limit = Math.min(limit, workplaceKb * 1024L);
+        int maxFileSize = getFileMaxUploadSize();
+        long maxFileSizeBytes = maxFileSize * 1024;
+        // check if current user belongs to Admin group, if so no file upload limit
+        if ((maxFileSize <= 0) || OpenCms.getRoleManager().hasRole(cms, CmsRole.VFS_MANAGER)) {
+            maxFileSizeBytes = -1;
         }
-        return limit;
+        return maxFileSizeBytes;
     }
 
     /**

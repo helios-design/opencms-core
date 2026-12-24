@@ -33,7 +33,6 @@ import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsRole;
-import org.opencms.security.CmsUploadOutputStream;
 import org.opencms.security.I_CmsPrincipal;
 import org.opencms.ui.A_CmsUI;
 import org.opencms.ui.CmsVaadinUtils;
@@ -429,7 +428,7 @@ implements Receiver, I_CmsPasswordFetcher {
     public OutputStream receiveUpload(String filename, String mimeType) {
 
         m_importFileStream = new ByteArrayOutputStream();
-        return new CmsUploadOutputStream(m_importFileStream);
+        return m_importFileStream;
     }
 
     /**

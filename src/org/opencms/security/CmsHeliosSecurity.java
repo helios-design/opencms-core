@@ -42,7 +42,6 @@ public final class CmsHeliosSecurity {
 
     private static volatile CmsHeliosSecurity current = new CmsHeliosSecurity(Map.of(), Path.of("."));
 
-    private final long maxUploadBytes;
     private final boolean discloseOpenCmsVersion;
     private final boolean enforceWebUserLoginStrength;
     final boolean strict;
@@ -58,7 +57,6 @@ public final class CmsHeliosSecurity {
 
     CmsHeliosSecurity(Map<String, String> values, Path config) {
 
-        maxUploadBytes = number(values, "max-file-upload-mb", 512) * 1024L * 1024L;
         discloseOpenCmsVersion = flag(values, "disclose-opencms-version", false);
         enforceWebUserLoginStrength = flag(values, "enforce-web-user-login-strength", false);
         strict = flag(values, "strict-workplace", true);
@@ -146,11 +144,5 @@ public final class CmsHeliosSecurity {
     public CmsAuthenticationLimits limits() {
 
         return limits;
-    }
-
-    /** Maximum uploaded bytes per file, including uploads by VFS managers. */
-    public long maxUploadBytes() {
-
-        return maxUploadBytes;
     }
 }
