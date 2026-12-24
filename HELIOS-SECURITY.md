@@ -7,6 +7,30 @@
 3. Replace the sample SMTP host and sender in the system configuration. Test delivery in staging with an internal test recipient. Protect the incident log and mailbox because they contain names, addresses and resource paths. Review proxy, servlet and APM logs separately. Omit query parameters, Authorization, cookies and form bodies.
 4. Merge the new settings into existing installations, including the updated system DTD, web.xml and Tomcat context. Restart each node. Review existing explicit Basic authentication and reset lifetimes. Older recovery links must be reissued. Test interactive login, logout, recovery, publishing and same-site integration in staging.
 
+## Database TLS trust store and password
+
+Configure database TLS on each node **before running setup, upgrading OpenCms or starting Tomcat**. OpenCms reads the trust store settings from its secret store. No TLS environment variables are required. Continue using the usual OpenCms fields for the database username and password.
+
+1. **Provision the trust store.** Place the dedicated PKCS12 file containing the approved AWS RDS root CAs for `eu-west-1` at `/etc/opencms/rds/roots.p12`. Keep it outside the WAR. Use the actual RDS instance DNS endpoint in the JDBC URL so the driver can verify the hostname.
+2. **Select the OpenCms secret provider.** Keep your existing provider if it can read secrets during `initConfiguration()`, before database or VFS access. If you have an empty `<secret-store />` in `WEB-INF/config/opencms-system.xml`, replace it under `<system>` with the following built-in file provider.
+
+   ```xml
+   <secret-store class="org.opencms.security.CmsRfsSecretStore">
+       <param name="path">/etc/opencms/secrets.properties</param>
+   </secret-store>
+   ```
+
+3. **Set the password and path.** Add the following keys through your provider. For the file provider above, create or edit `/etc/opencms/secrets.properties` with a protected editor. Replace the placeholder with the password used to create the PKCS12 file. Omit `db.tls.trustStore` if you use the default path shown here.
+
+   ```properties
+   db.tls.trustStorePassword=<PKCS12_PASSWORD>
+   db.tls.trustStore=/etc/opencms/rds/roots.p12
+   ```
+
+   The example file provider stores values in plaintext. Follow Java properties escaping rules for backslashes and leading spaces. Keep both files readable only by authorized operators and the service account. For example, use root ownership, a dedicated service group, directory mode `0750` and file mode `0640`. Keep the password out of JDBC URLs, XML, command lines and source control.
+
+4. **Verify a fresh connection.** Restart Tomcat after changing either file. In staging, run `SHOW SESSION STATUS LIKE 'Ssl_version'` through the OpenCms database connection and confirm `TLSv1.3` or `TLSv1.2`. If the connection fails, check the secret key, password, file permissions, trusted roots and endpoint hostname. Leave `sslMode=verify-full` enabled.
+
 ## Local development over HTTP
 
 Use a dedicated local Tomcat instance, bound to loopback without a forwarding proxy. In its JVM options add `-Dopencms.helios.localHttp=true`. In the local deployment of `WEB-INF/config/opencms-sites.xml`, set the Workplace server to the exact origin you will open, for example `<workplace-server>http://localhost:8080</workplace-server>`. Restart Tomcat. Use a fresh browser session if switching from HTTPS.
