@@ -50,7 +50,7 @@ public class CmsTestDummySecretStore implements I_CmsSecretStore {
     @Override
     public String getSecret(String key) {
 
-        return null;
+        return "opencms.2fa.secret".equals(key) ? "password" : null;
     }
 
     @Override

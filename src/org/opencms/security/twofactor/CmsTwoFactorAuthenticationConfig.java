@@ -51,9 +51,6 @@ public class CmsTwoFactorAuthenticationConfig {
     /** The policy that controls which users should use two-factor authentication. */
     private CmsTwoFactorAuthenticationUserPolicy m_policy;
 
-    /** The secret key used to encrypt/decrypt the two-factor authentication data for users. */
-    private String m_secret;
-
     /** The setup message. */
     private String m_setupMessage;
 
@@ -64,11 +61,12 @@ public class CmsTwoFactorAuthenticationConfig {
      */
     public CmsTwoFactorAuthenticationConfig(Element element) {
 
-        m_element = element;
+        // Never write legacy inline secrets back to the system configuration.
+        m_element = element.createCopy();
+        m_element.elements("secret").clear();
         Element issuerElem = (Element)(element.selectSingleNode("issuer"));
         m_issuer = issuerElem.getTextTrim();
         m_enabled = Boolean.parseBoolean(((Element)element.selectSingleNode("enabled")).getTextTrim());
-        m_secret = ((Element)element.selectSingleNode("secret")).getTextTrim();
         m_policy = parsePolicy(element);
         Element messageElem = (Element)(element.selectSingleNode("setup-message"));
         if (messageElem != null) {
@@ -105,16 +103,6 @@ public class CmsTwoFactorAuthenticationConfig {
     public CmsTwoFactorAuthenticationUserPolicy getPolicy() {
 
         return m_policy;
-    }
-
-    /**
-     * Gets the secret key which is used to encrypt/decrypt two-factor authentication information stored in the user's additional infos.
-     *
-     * @return the secret key
-     */
-    public String getSecret() {
-
-        return m_secret;
     }
 
     /**

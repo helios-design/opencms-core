@@ -64,7 +64,6 @@
 		
 		<two-factor-authentication>
 		  <enabled>false</enabled>
-		  <secret>password</secret>
 		  <issuer>XYZ</issuer>
 		  <include-users>
 		      <group>TwoFactorAuthenticated</group>

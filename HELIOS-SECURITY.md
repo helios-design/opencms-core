@@ -31,6 +31,14 @@ Configure database TLS on each node **before running setup, upgrading OpenCms or
 
 4. **Verify a fresh connection.** Restart Tomcat after changing either file. In staging, run `SHOW SESSION STATUS LIKE 'Ssl_version'` through the OpenCms database connection and confirm `TLSv1.3` or `TLSv1.2`. If the connection fails, check the secret key, password, file permissions, trusted roots and endpoint hostname. Leave `sslMode=verify-full` enabled.
 
+## Two-factor authentication encryption key
+
+Before upgrading, move the encryption key for stored 2FA enrollments into the OpenCms secret store described above.
+
+1. On every node, set `opencms.2fa.secret` to the existing value of `<two-factor-authentication><secret>`, excluding surrounding XML whitespace. Changing the key makes existing enrollments unreadable. For a new installation, generate a strong random value and use the same value on all nodes.
+2. Remove the `<secret>` child from `<two-factor-authentication>` in `WEB-INF/config/opencms-system.xml`, even if 2FA is disabled. The updated DTD no longer accepts it. Preserve the key for any existing enrollments.
+3. Restart each node and verify sign-in with an enrolled account. OpenCms reads the key at startup when 2FA is enabled. A missing or blank key prevents startup. Disabled or unconfigured 2FA requires no key.
+
 ## Local development over HTTP
 
 Use a dedicated local Tomcat instance, bound to loopback without a forwarding proxy. In its JVM options add `-Dopencms.helios.localHttp=true`. In the local deployment of `WEB-INF/config/opencms-sites.xml`, set the Workplace server to the exact origin you will open, for example `<workplace-server>http://localhost:8080</workplace-server>`. Restart Tomcat. Use a fresh browser session if switching from HTTPS.

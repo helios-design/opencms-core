@@ -37,6 +37,7 @@ import org.opencms.json.JSONObject;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsUserLog;
+import org.opencms.security.I_CmsSecretStore;
 import org.opencms.util.CmsMacroResolver;
 import org.opencms.workplace.CmsWorkplaceMessages;
 
@@ -82,6 +83,9 @@ public class CmsTwoFactorAuthenticationHandler {
      */
     public static final int DIGITS = 6;
 
+    /** Secret store key for encrypting user enrollment data. */
+    private static final String ENCRYPTION_SECRET = "opencms.2fa.secret";
+
     /** JSON key for storing the shared secret. */
     public static final String KEY_SECRET = "secret";
 
@@ -120,10 +124,23 @@ public class CmsTwoFactorAuthenticationHandler {
      */
     public CmsTwoFactorAuthenticationHandler(CmsObject adminCms, CmsTwoFactorAuthenticationConfig config) {
 
+        this(adminCms, config, OpenCms.getSecretStore());
+    }
+
+    CmsTwoFactorAuthenticationHandler(
+        CmsObject adminCms,
+        CmsTwoFactorAuthenticationConfig config,
+        I_CmsSecretStore secretStore) {
+
         m_config = config;
         m_cms = adminCms;
-        if (config != null) {
-            m_encryption = new CmsAESTextEncryption(config.getSecret());
+        if (isEnabled()) {
+            String secret = secretStore.getSecret(ENCRYPTION_SECRET);
+            if ((secret == null) || secret.isBlank()) {
+                throw new IllegalStateException(
+                    "Two-factor authentication requires secret store key " + ENCRYPTION_SECRET);
+            }
+            m_encryption = new CmsAESTextEncryption(secret);
         }
     }
 

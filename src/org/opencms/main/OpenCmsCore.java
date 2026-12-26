@@ -1984,11 +1984,10 @@ public final class OpenCmsCore {
                 m_textEncryptions.put(encryption.getName(), encryption);
             }
 
+            m_secretStore.initialize(initCmsObject(adminCms));
             m_twoFactorAuthenticationHandler = new CmsTwoFactorAuthenticationHandler(
                 OpenCms.initCmsObject(adminCms),
                 systemConfiguration.getTwoFactorAuthenticationConfig());
-
-            m_secretStore.initialize(initCmsObject(adminCms));
 
         } catch (CmsException e) {
             throw new CmsInitException(Messages.get().container(Messages.ERR_CRITICAL_INIT_MANAGERS_0), e);
