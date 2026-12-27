@@ -92,7 +92,24 @@ Check any external context descriptor under `$CATALINA_BASE/conf/Catalina/localh
 | `opencms-web-login.log` | Perform a test website login through the OpenCms login bean. |
 | `opencms-security-incidents.log` | Request the Workplace on a non-Workplace domain. |
 
-If using an external directory, create it before startup, grant the Tomcat service user write access and restrict readers to authorized operators. On Unix, a directory mode of 0750 and a service umask of 0027 are a starting point. Verify effective permissions on both active and rotated files. Prevent HTTP access. Each log rotates at 100 MB with up to 20 compressed archives. Set monitoring and retention for your storage budget and policy. Keep secrets and session cookies out of forwarded logs.
+If using an external directory, create it before startup, grant the Tomcat service user write access and restrict readers to authorized operators. On Unix, a directory mode of 0750 and a service umask of 0027 are a starting point. Verify effective permissions on both active and rotated files. Prevent HTTP access. Keep secrets and session cookies out of forwarded logs.
+
+### Production rollout for 90-day retention
+
+All eight OpenCms file appenders in [log4j2.xml](webapp/WEB-INF/classes/log4j2.xml) rotate on the first write after midnight or when the size threshold is reached. The three logs above use 100 MB. The main, search, user, virus scan and memory logs use 5 MB. Each active file has a sibling archive directory, for example `opencms-web-login.log.archives/2026-12-27-1.log.gz`. There is no archive count limit. At rollover, Log4j only removes matching archives whose last modification time is at least 90 days old. Quiet logs can retain data longer. Tomcat, proxy and console logs have separate policies.
+
+1. Back up the current configuration and logs. Merge the new rolling file settings into the effective `WEB-INF/classes/log4j2.xml` or custom Log4j configuration. Preserve site-specific loggers and filters. Include the changes in the deployment source so a WAR update preserves them.
+2. Use persistent storage outside the deployed application. For a single instance, set both JVM options in the Tomcat service configuration and retain the trailing slash on the folder. Give each JVM its own paths.
+
+   ```text
+   -Dopencms.logfolder=/var/log/opencms/
+   -Dopencms.logfile=/var/log/opencms/opencms.log
+   ```
+
+3. Allow Tomcat to create directories, rename, compress and delete files there. Keep the system clock synchronized. Exclude these paths from competing rotation or cleanup jobs. Update archive collectors for the new subdirectories. Keep existing numbered archives separately for at least 90 days after migration. The new cleanup rule leaves those files untouched.
+4. Provision space for at least 90 days of peak daily volume across all logs, plus active files, temporary compression space and headroom for traffic spikes. Monitor free space, inodes, ingestion gaps and rollover errors. A full disk can stop logging.
+5. For guaranteed recovery after host loss, deletion or redeployment, continuously ship records to independent storage with enforced immutable retention of at least 90 days from ingestion. Verify delivery and test retrieval. Local rotation alone cannot provide this guarantee.
+6. Restart Tomcat after applying the configuration. Verify all active file paths, check startup for Log4j errors and confirm dated GZIP archives after rollover. Validate retention and restore procedures in staging.
 
 ## 5. Security email notifications
 

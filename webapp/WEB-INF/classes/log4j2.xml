@@ -9,20 +9,27 @@
 	    </Console>
 
 		<RollingFile name="OC" fileName="${sys:opencms.logfile}"
-			filePattern="${sys:opencms.logfile}.%i.log.gz">
+			filePattern="${sys:opencms.logfile}.archives/%d{yyyy-MM-dd}-%i.log.gz">
 			<PatternLayout>
 				<LevelPatternSelector defaultPattern="%d{DATE} [r:%6X{request_id}] %5p [%30.30C:%4L] %m %n ${exceptionFormat}">
 					<PatternMatch key="ERROR" pattern="%d{DATE} [r:%6X{request_id}] %5p [%30.30C:%4L] %m %X %n ${exceptionFormat}" />
 				</LevelPatternSelector>
 			</PatternLayout>
 			<Policies>
+				<TimeBasedTriggeringPolicy interval="1" modulate="true"/>
 				<SizeBasedTriggeringPolicy size="5 MB"/>
 			</Policies>
-			<DefaultRolloverStrategy max="20"/>
+			<DefaultRolloverStrategy fileIndex="nomax">
+				<Delete basePath="${sys:opencms.logfile}.archives" maxDepth="1">
+					<IfFileName regex="[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+[.]log[.]gz">
+						<IfLastModified age="P90D"/>
+					</IfFileName>
+				</Delete>
+			</DefaultRolloverStrategy>
 		</RollingFile>
 
 		<RollingFile name="OCSearch" fileName="${sys:opencms.logfolder}opencms-search.log"
-			filePattern="${sys:opencms.logfolder}opencms-search.log.%i.log.gz">
+			filePattern="${sys:opencms.logfolder}opencms-search.log.archives/%d{yyyy-MM-dd}-%i.log.gz">
 			<PatternLayout>
 				<LevelPatternSelector defaultPattern="%d{DATE} [r:%6X{request_id}] %5p [%30.30C:%4L] %m %n ${exceptionFormat}">
 					<PatternMatch key="ERROR" pattern="%d{DATE} [r:%6X{request_id}] %5p [%30.30C:%4L] %m %X %n ${exceptionFormat}" />
@@ -30,58 +37,100 @@
 			</PatternLayout>
 
 			<Policies>
+				<TimeBasedTriggeringPolicy interval="1" modulate="true"/>
 				<SizeBasedTriggeringPolicy size="5 MB"/>
 			</Policies>
-			<DefaultRolloverStrategy max="20"/>
+			<DefaultRolloverStrategy fileIndex="nomax">
+				<Delete basePath="${sys:opencms.logfolder}opencms-search.log.archives" maxDepth="1">
+					<IfFileName regex="[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+[.]log[.]gz">
+						<IfLastModified age="P90D"/>
+					</IfFileName>
+				</Delete>
+			</DefaultRolloverStrategy>
 		</RollingFile>
 		
 		<RollingFile name="OCSecurityIncidents" fileName="${sys:opencms.logfolder}opencms-security-incidents.log"
-			filePattern="${sys:opencms.logfolder}opencms-security-incidents.log.%i.gz" createOnDemand="true">
+			filePattern="${sys:opencms.logfolder}opencms-security-incidents.log.archives/%d{yyyy-MM-dd}-%i.log.gz" createOnDemand="true">
 			<PatternLayout charset="UTF-8" pattern="%m%n" alwaysWriteExceptions="false"/>
 			<Policies>
+				<TimeBasedTriggeringPolicy interval="1" modulate="true"/>
 				<SizeBasedTriggeringPolicy size="100 MB"/>
 			</Policies>
-			<DefaultRolloverStrategy max="20"/>
+			<DefaultRolloverStrategy fileIndex="nomax">
+				<Delete basePath="${sys:opencms.logfolder}opencms-security-incidents.log.archives" maxDepth="1">
+					<IfFileName regex="[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+[.]log[.]gz">
+						<IfLastModified age="P90D"/>
+					</IfFileName>
+				</Delete>
+			</DefaultRolloverStrategy>
 		</RollingFile>
 
 		<RollingFile name="OCWorkplaceLogin" fileName="${sys:opencms.logfolder}opencms-workplace-login.log"
-			filePattern="${sys:opencms.logfolder}opencms-workplace-login.log.%i.gz" createOnDemand="true">
+			filePattern="${sys:opencms.logfolder}opencms-workplace-login.log.archives/%d{yyyy-MM-dd}-%i.log.gz" createOnDemand="true">
 			<PatternLayout charset="UTF-8" pattern="%m%n" alwaysWriteExceptions="false"/>
 			<Policies>
+				<TimeBasedTriggeringPolicy interval="1" modulate="true"/>
 				<SizeBasedTriggeringPolicy size="100 MB"/>
 			</Policies>
-			<DefaultRolloverStrategy max="20"/>
+			<DefaultRolloverStrategy fileIndex="nomax">
+				<Delete basePath="${sys:opencms.logfolder}opencms-workplace-login.log.archives" maxDepth="1">
+					<IfFileName regex="[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+[.]log[.]gz">
+						<IfLastModified age="P90D"/>
+					</IfFileName>
+				</Delete>
+			</DefaultRolloverStrategy>
 		</RollingFile>
 
 		<RollingFile name="OCWebLogin" fileName="${sys:opencms.logfolder}opencms-web-login.log"
-			filePattern="${sys:opencms.logfolder}opencms-web-login.log.%i.gz" createOnDemand="true">
+			filePattern="${sys:opencms.logfolder}opencms-web-login.log.archives/%d{yyyy-MM-dd}-%i.log.gz" createOnDemand="true">
 			<PatternLayout charset="UTF-8" pattern="%m%n" alwaysWriteExceptions="false"/>
 			<Policies>
+				<TimeBasedTriggeringPolicy interval="1" modulate="true"/>
 				<SizeBasedTriggeringPolicy size="100 MB"/>
 			</Policies>
-			<DefaultRolloverStrategy max="20"/>
+			<DefaultRolloverStrategy fileIndex="nomax">
+				<Delete basePath="${sys:opencms.logfolder}opencms-web-login.log.archives" maxDepth="1">
+					<IfFileName regex="[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+[.]log[.]gz">
+						<IfLastModified age="P90D"/>
+					</IfFileName>
+				</Delete>
+			</DefaultRolloverStrategy>
 		</RollingFile>
 
 		<RollingFile name="OCUsers" fileName="${sys:opencms.logfolder}opencms-user.log"
-			filePattern="${sys:opencms.logfolder}opencms-user.log.%i.log.gz">
+			filePattern="${sys:opencms.logfolder}opencms-user.log.archives/%d{yyyy-MM-dd}-%i.log.gz">
 			<PatternLayout pattern="%d{DATE} [r:%6X{request_id}] %5p [%30.30C:%4L] %m %n" />
 			<Policies>
+				<TimeBasedTriggeringPolicy interval="1" modulate="true"/>
 				<SizeBasedTriggeringPolicy size="5 MB"/>
 			</Policies>
-			<DefaultRolloverStrategy max="20"/>
+			<DefaultRolloverStrategy fileIndex="nomax">
+				<Delete basePath="${sys:opencms.logfolder}opencms-user.log.archives" maxDepth="1">
+					<IfFileName regex="[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+[.]log[.]gz">
+						<IfLastModified age="P90D"/>
+					</IfFileName>
+				</Delete>
+			</DefaultRolloverStrategy>
 		</RollingFile>
 		
 		<RollingFile name="OCVirusScans" fileName="${sys:opencms.logfolder}opencms-virus-scans.log"
-			filePattern="${sys:opencms.logfolder}opencms-virus-scans.log.%i.log.gz">
+			filePattern="${sys:opencms.logfolder}opencms-virus-scans.log.archives/%d{yyyy-MM-dd}-%i.log.gz">
 			<PatternLayout pattern="%d{DATE} [r:%6X{request_id}] %5p [%30.30C:%4L] %m %n" />
 			<Policies>
+				<TimeBasedTriggeringPolicy interval="1" modulate="true"/>
 				<SizeBasedTriggeringPolicy size="5 MB"/>
 			</Policies>
-			<DefaultRolloverStrategy max="20"/>
+			<DefaultRolloverStrategy fileIndex="nomax">
+				<Delete basePath="${sys:opencms.logfolder}opencms-virus-scans.log.archives" maxDepth="1">
+					<IfFileName regex="[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+[.]log[.]gz">
+						<IfLastModified age="P90D"/>
+					</IfFileName>
+				</Delete>
+			</DefaultRolloverStrategy>
 		</RollingFile>
 
 		<RollingFile name="OCMemoryMonitor" fileName="${sys:opencms.logfolder}opencms-memory.log"
-			filePattern="${sys:opencms.logfolder}opencms-memory.log.%i.log.gz">
+			filePattern="${sys:opencms.logfolder}opencms-memory.log.archives/%d{yyyy-MM-dd}-%i.log.gz">
 			<PatternLayout>
 				<LevelPatternSelector defaultPattern="%d{DATE} [r:%6X{request_id}] %5p [%30.30C:%4L] %m %n ${exceptionFormat}">
 					<PatternMatch key="ERROR" pattern="%d{DATE} [r:%6X{request_id}] %5p [%30.30C:%4L] %m %X %n ${exceptionFormat}" />
@@ -89,9 +138,16 @@
 			</PatternLayout>
 
 			<Policies>
+				<TimeBasedTriggeringPolicy interval="1" modulate="true"/>
 				<SizeBasedTriggeringPolicy size="5 MB"/>
 			</Policies>
-			<DefaultRolloverStrategy max="20"/>
+			<DefaultRolloverStrategy fileIndex="nomax">
+				<Delete basePath="${sys:opencms.logfolder}opencms-memory.log.archives" maxDepth="1">
+					<IfFileName regex="[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+[.]log[.]gz">
+						<IfLastModified age="P90D"/>
+					</IfFileName>
+				</Delete>
+			</DefaultRolloverStrategy>
 		</RollingFile>
 
 	</Appenders>

@@ -36,15 +36,72 @@ import org.opencms.test.mock.CmsMockHttpServletRequest;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Duration;
 import java.time.Instant;
 
 import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.RollingFileAppender;
+import org.apache.logging.log4j.core.impl.Log4jLogEvent;
+import org.apache.logging.log4j.message.SimpleMessage;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Tests the login event format and the log routing shipped in the web application. */
 public class TestLoginAudit {
+
+    private static LoggerContext context(Path temp) throws Exception {
+
+        Path source = Path.of("webapp/WEB-INF/classes/log4j2.xml");
+        Path config = temp.resolve("log4j2.xml");
+        Files.writeString(
+            config,
+            Files.readString(source).replace("${sys:opencms.logfolder}", temp + "/").replace(
+                "${sys:opencms.logfile}",
+                temp.resolve("main.log").toString()));
+        return new LoggerContext("audit-test", null, config.toUri());
+    }
+
+    @Test
+    void archiveRetention(@TempDir Path temp) throws Exception {
+
+        var directories = new java.util.HashSet<Path>();
+        Instant now = Instant.now();
+        try (LoggerContext context = context(temp)) {
+            context.start();
+            var event = Log4jLogEvent.newBuilder().setMessage(new SimpleMessage("retention test")).build();
+            for (var appender : context.getConfiguration().getAppenders().values()) {
+                if (appender instanceof RollingFileAppender rolling) {
+                    Path directory = Files.createDirectories(Path.of(rolling.getFileName() + ".archives"));
+                    directories.add(directory);
+                    Path old = Files.createFile(directory.resolve("2000-01-01-1.log.gz"));
+                    Path recent = Files.createFile(directory.resolve("2000-01-01-2.log.gz"));
+                    Path unrelated = Files.createFile(directory.resolve("other.log.gz"));
+                    Files.setLastModifiedTime(old, FileTime.from(now.minus(Duration.ofDays(91))));
+                    Files.setLastModifiedTime(recent, FileTime.from(now.minus(Duration.ofDays(89))));
+                    Files.setLastModifiedTime(unrelated, Files.getLastModifiedTime(old));
+                    // Cross the former 20-archive limit for every appender.
+                    for (int i = 0; i < 22; i++) {
+                        rolling.append(event);
+                        rolling.getManager().rollover();
+                    }
+                }
+            }
+        }
+        assertEquals(8, directories.size());
+        for (Path directory : directories) {
+            assertFalse(Files.exists(directory.resolve("2000-01-01-1.log.gz")));
+            assertTrue(Files.exists(directory.resolve("2000-01-01-2.log.gz")));
+            assertTrue(Files.exists(directory.resolve("other.log.gz")));
+            try (var files = Files.list(directory)) {
+                assertEquals(
+                    24,
+                    files.filter(path -> path.toString().endsWith(".log.gz")).count(),
+                    directory.toString());
+            }
+        }
+    }
 
     @Test
     void failureDetailsAreNotLogged() throws Exception {
@@ -77,14 +134,7 @@ public class TestLoginAudit {
     @Test
     void separateFiles(@TempDir Path temp) throws Exception {
 
-        Path source = Path.of("webapp/WEB-INF/classes/log4j2.xml");
-        Path config = temp.resolve("log4j2.xml");
-        Files.writeString(
-            config,
-            Files.readString(source).replace("${sys:opencms.logfolder}", temp + "/").replace(
-                "${sys:opencms.logfile}",
-                temp.resolve("main.log").toString()));
-        try (LoggerContext context = new LoggerContext("audit-test", null, config.toUri())) {
+        try (LoggerContext context = context(temp)) {
             context.start();
             CmsMockHttpServletRequest request = new CmsMockHttpServletRequest().withHost(
                 "https",
