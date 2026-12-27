@@ -113,6 +113,14 @@ For a remote relay use its required transport, such as `security="SSL"` on port 
 <setting name="alert-interval-minutes">15</setting>
 ```
 
+To override the sender for incident alerts only, add this optional setting inside `<helios-security>` before `<service-accounts>`.
+
+```xml
+<setting name="alert-sender">dla-secure-server@opencms.co.za</setting>
+```
+
+Use one bare email address without display names, surrounding whitespace or line breaks. Invalid values fail configuration initialization. Omit the setting to keep the usual OpenCms sender. The configured SMTP relay must permit the address for both the envelope sender (`MAIL FROM`) and the visible `From` header. Password recovery, password confirmations and other mail keep their existing senders.
+
 Use a test mailbox in staging. Trigger one Workplace domain denial, confirm the incident file entry and check delivery. Repeated events of the same type are throttled per JVM. Check application logs for delivery or queue errors. Restore the intended production recipient before rollout.
 
 ## 6. Workplace IP allowlist

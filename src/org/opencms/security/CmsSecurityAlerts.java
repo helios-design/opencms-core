@@ -36,6 +36,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 import org.apache.commons.logging.Log;
+import org.apache.commons.mail2.core.EmailException;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -71,7 +72,7 @@ public final class CmsSecurityAlerts {
             int count = suppressed.getOrDefault(type, 0);
             suppressed.remove(type);
             String summary = count == 0 ? body : body + "\nAdditional events since previous alert: " + count;
-            enqueue(alerts, () -> send(settings.recipient, "OpenCms security incident - " + type, summary));
+            enqueue(alerts, () -> sendIncident(new CmsSimpleMail(), settings, type, summary));
         } else {
             suppressed.merge(type, 1, Integer::sum);
         }
@@ -100,6 +101,20 @@ public final class CmsSecurityAlerts {
         } catch (Exception e) {
             LOG.error("Security email delivery failed. Check OpenCms SMTP configuration.");
         }
+    }
+
+    static void sendIncident(CmsSimpleMail mail, CmsHeliosSecurity settings, String type, String body) {
+
+        if (settings.sender != null) {
+            try {
+                mail.setFrom(settings.sender);
+                mail.setBounceAddress(settings.sender);
+            } catch (EmailException e) {
+                LOG.error("Unable to set security alert sender.");
+                return;
+            }
+        }
+        send(mail, settings.recipient, "OpenCms security incident - " + type, body);
     }
 
     private static void enqueue(ThreadPoolExecutor executor, Runnable action) {

@@ -74,6 +74,9 @@
             <setting name="reauth-minutes">15</setting>
             <setting name="email-alerts">true</setting>
             <setting name="alert-recipient">opsec@heliosdesign.co.za</setting>
+            <!-- Optional incident-only From and SMTP envelope sender. Omit to use the mail default.
+            <setting name="alert-sender">alerts@example.org</setting>
+            -->
             <setting name="alert-interval-minutes">15</setting>
             <service-accounts>
                 <!-- Bind each trusted Java class to one enabled service account.

@@ -141,6 +141,8 @@ Only the configured built-in Admin identity may create or change JSP resources, 
 
 The incident log is `opencms-security-incidents.log`. Monitor denied JSP writes, Workplace origin, transport and IP denials, setup, update and WebDAV access, repeated authentication or permission failures, lockouts, reset abuse, hash saturation, administrator password and IP changes, role grants, membership removals, account disablement, second-factor changes, configuration writes and upload incidents. Grants cover new administrators when assigned their role. IP changes use the previous successful administrator login on the node, with no geographic lookup. Configuration events cover writes through the OpenCms configuration manager. Monitor filesystem edits separately. There is no new default-credential check.
 
+The optional [`alert-sender` setting](README-HELIOS-SECURITY.md) overrides the SMTP envelope sender and From header for incident alerts only. It accepts a single bare email address. Omission preserves the configured OpenCms mail sender.
+
 The defaults are `email-alerts=true`, `alert-recipient=opsec@heliosdesign.co.za` and `alert-interval-minutes=15`. Every denied JSP operation is logged. The first event of each type queues email in servlet mode. The next eligible event includes the count suppressed since the previous alert. There is no scheduled digest. Delivery is best effort. Monitor queue and SMTP errors. No real recipient is contacted by the local SMTP test.
 
 ## Upload review (3.3)

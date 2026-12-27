@@ -968,7 +968,7 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
 
     public void addHeliosSetting(String key, String value) {
 
-        m_helios.put(key, value.trim());
+        m_helios.put(key, "alert-sender".equals(key) ? value : value.trim());
     }
 
     /**
@@ -1230,9 +1230,23 @@ public class CmsSystemConfiguration extends A_CmsXmlConfiguration {
 
         // Helios policy and service identities
         String setting = "*/system/helios-security/setting";
-        digester.addCallMethod(setting, "addHeliosSetting", 2);
-        digester.addCallParam(setting, 0, A_NAME);
-        digester.addCallParam(setting, 1);
+        // CallParamRule trims body text, hiding leading or trailing CR/LF from sender validation.
+        digester.addRule(setting, new Rule() {
+
+            private String key;
+
+            @Override
+            public void begin(String namespace, String name, Attributes attributes) {
+
+                key = attributes.getValue(A_NAME);
+            }
+
+            @Override
+            public void body(String namespace, String name, String text) {
+
+                addHeliosSetting(key, text);
+            }
+        });
         String account = "*/system/helios-security/service-accounts/service-account";
         digester.addCallMethod(account, "addServiceAccount", 2);
         digester.addCallParam(account, 0, A_CLASS);

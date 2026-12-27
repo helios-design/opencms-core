@@ -38,14 +38,20 @@ import org.opencms.main.OpenCms;
 import org.opencms.test.OpenCmsTestRunner;
 import org.opencms.test.mock.CmsMockHttpServletRequest;
 import org.opencms.test.mock.CmsMockHttpServletResponse;
+import org.opencms.ui.login.CmsPasswordChangeNotification;
 import org.opencms.ui.login.CmsTokenValidator;
 
+import java.io.PrintWriter;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.commons.mail2.jakarta.Email;
 import org.apache.logging.log4j.core.appender.OpenCmsTestLogAppender;
 
 import org.junit.jupiter.api.Assertions;
@@ -53,8 +59,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.io.TempDir;
-
-import com.dumbster.smtp.SimpleSmtpServer;
 
 /** Helios controls exercised with a local OpenCms instance. */
 public class TestHeliosSecurity extends OpenCmsTestRunner {
@@ -64,6 +68,47 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
         static CmsObject open() throws CmsException {
 
             return OpenCms.initServiceCmsObject();
+        }
+    }
+
+    private static void assertSender(Email mail, String sender, org.junit.jupiter.api.function.Executable send)
+    throws Exception {
+
+        // Dumbster only exposes message headers. Capture the SMTP transaction as well.
+        try (var server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            server.setSoTimeout(5000);
+            mail.setHostName("127.0.0.1");
+            mail.setSmtpPort(server.getLocalPort());
+            var transcript = new java.util.concurrent.FutureTask<List<String>>(() -> {
+                try (var socket = server.accept()) {
+                    socket.setSoTimeout(5000);
+                    var in = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+                    var out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.US_ASCII);
+                    List<String> lines = new ArrayList<>();
+                    out.print("220 localhost\r\n");
+                    out.flush();
+                    boolean data = false;
+                    for (String line; (line = in.readLine()) != null;) {
+                        lines.add(line);
+                        if (data && !line.equals(".")) {
+                            continue;
+                        }
+                        data = line.equals("DATA");
+                        out.print(data ? "354 Send message\r\n" : line.equals("QUIT") ? "221 Bye\r\n" : "250 OK\r\n");
+                        out.flush();
+                        if (line.equals("QUIT")) {
+                            break;
+                        }
+                    }
+                    return lines;
+                }
+            });
+            Thread.startVirtualThread(transcript);
+            Assertions.assertDoesNotThrow(send);
+            List<String> lines = transcript.get(6, java.util.concurrent.TimeUnit.SECONDS);
+            assertTrue(lines.contains("MAIL FROM:<" + sender + ">"));
+            assertTrue(lines.contains("From: " + sender));
         }
     }
 
@@ -131,6 +176,22 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
     }
 
     @Test
+    public void testAlertSenderXmlLineBreak() throws Exception {
+
+        var configuration = new org.opencms.configuration.CmsSystemConfiguration();
+        var digester = new org.apache.commons.digester3.Digester();
+        digester.push(configuration);
+        configuration.addXmlDigesterRules(digester);
+        digester.parse(
+            new java.io.StringReader(
+                "<opencms><system><helios-security><setting name='alert-sender'>alerts@example.invalid&#13;</setting>"
+                    + "</helios-security></system></opencms>"));
+        Assertions.assertThrows(
+            IllegalArgumentException.class,
+            () -> new CmsHeliosSecurity(configuration.getHeliosSettings(), Path.of(".")));
+    }
+
+    @Test
     public void testBoundServiceContext() throws Exception {
 
         CmsObject admin = getCmsObject();
@@ -154,6 +215,29 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
         user.setServiceAccount(false);
         admin.writeUser(user);
         Assertions.assertThrows(CmsSecurityException.class, () -> OpenCms.initServiceCmsObject());
+    }
+
+    @Test
+    public void testInvalidAlertSender() {
+
+        for (String value : List.of(
+            "",
+            "missing-domain",
+            "a@@example.org",
+            ".a@example.org",
+            "a..b@example.org",
+            "a@-example.org",
+            "a@example.org,b@example.org",
+            "a@example.org;b@example.org",
+            "Name <a@example.org>",
+            "a@example.org\r",
+            "\na@example.org",
+            "a@example.org\r\nBcc: other@example.org")) {
+            Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> new CmsHeliosSecurity(Map.of("alert-sender", value), Path.of(".")),
+                value);
+        }
     }
 
     @Test
@@ -195,16 +279,33 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
         assertTrue(CmsSecurityAlerts.reserve("test_event", 1000, 100));
         assertFalse(CmsSecurityAlerts.reserve("test_event", 1000, 200));
         assertTrue(CmsSecurityAlerts.reserve("test_event", 1000, 1100));
-        SimpleSmtpServer server = SimpleSmtpServer.start(2526);
-        try {
-            CmsSimpleMail mail = new CmsSimpleMail();
-            mail.setHostName("127.0.0.1");
-            mail.setSmtpPort(2526);
-            CmsSecurityAlerts.send(mail, "security@example.invalid", "Local test", "Test incident");
-            assertEquals(1, server.getReceivedEmailSize());
-        } finally {
-            server.stop();
-        }
+        String recipient = "security@example.invalid";
+        String sender = "alerts@example.invalid";
+        var custom = CmsHeliosSecurity.get();
+        assertEquals(sender, custom.sender);
+        assertEquals(recipient, custom.recipient);
+        var defaults = new CmsHeliosSecurity(Map.of("alert-recipient", recipient), Path.of("."));
+        var ordinary = new CmsSimpleMail();
+        String original = ordinary.getFromAddress().getAddress();
+        assertFalse(sender.equals(original));
+
+        var incident = new CmsSimpleMail();
+        assertSender(incident, sender, () -> CmsSecurityAlerts.sendIncident(incident, custom, "test", "Incident"));
+        assertSender(ordinary, original, () -> CmsSecurityAlerts.sendIncident(ordinary, defaults, "test", "Incident"));
+
+        var confirmation = new CmsSimpleMail();
+        assertSender(confirmation, original, () -> CmsSecurityAlerts.send(confirmation, recipient, "Changed", "Test"));
+
+        // Exercise the recovery notification's real mail configuration without requiring VFS templates.
+        CmsObject cms = getCmsObject();
+        var recovery = new CmsPasswordChangeNotification(cms, cms.getRequestContext().getCurrentUser(), "/", "test");
+        assertSender(recovery, original, () -> {
+            recovery.addTo(recipient);
+            recovery.setSubject("Reset");
+            recovery.setHtmlMsg("Reset link");
+            recovery.buildMimeMessage();
+            recovery.sendMimeMessage();
+        });
     }
 
     @Test

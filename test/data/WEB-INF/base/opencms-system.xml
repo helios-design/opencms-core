@@ -57,6 +57,8 @@
 		  </include-users>
 		</two-factor-authentication>
 		<helios-security>
+			<setting name="alert-recipient">security@example.invalid</setting>
+			<setting name="alert-sender">alerts@example.invalid</setting>
 			<service-accounts>
 				<service-account class="org.opencms.security.TestHeliosSecurity" user="readerJob" />
 			</service-accounts>

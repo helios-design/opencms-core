@@ -35,6 +35,8 @@ import java.util.Map;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.servlet.http.HttpServletResponse;
 
 /** Application-scoped policy loaded with the OpenCms system configuration. */
@@ -47,6 +49,7 @@ public final class CmsHeliosSecurity {
     final boolean strict;
     final boolean email;
     final String recipient;
+    final String sender;
     final long interval;
     final long idle;
     final long lifetime;
@@ -65,6 +68,7 @@ public final class CmsHeliosSecurity {
         if (!recipient.matches("[^\\s,;@]+@[^\\s,;@]+")) {
             throw new IllegalArgumentException("Invalid security alert recipient");
         }
+        sender = validateSender(values.get("alert-sender"));
         interval = minutes(values, "alert-interval-minutes", 15);
         idle = minutes(values, "workplace-idle-minutes", 20);
         lifetime = minutes(values, "workplace-lifetime-minutes", 480);
@@ -125,6 +129,28 @@ public final class CmsHeliosSecurity {
             throw new IllegalArgumentException("Invalid " + key);
         }
         return n;
+    }
+
+    private static String validateSender(String address) {
+
+        if (address == null) {
+            return null;
+        }
+        // Accept a single bare mailbox, never display names, lists or header text.
+        if (address.length() <= 254 && address.matches("[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9.-]+")) {
+            try {
+                new InternetAddress(address, true).validate();
+                for (String label : address.substring(address.indexOf('@') + 1).split("[.]", -1)) {
+                    if (label.isEmpty() || label.length() > 63 || label.startsWith("-") || label.endsWith("-")) {
+                        throw new IllegalArgumentException("Invalid security alert sender");
+                    }
+                }
+                return address;
+            } catch (AddressException e) {
+                // Do not echo untrusted configuration text.
+            }
+        }
+        throw new IllegalArgumentException("Invalid security alert sender");
     }
 
     /** Only advertise OpenCms when explicitly enabled. Leave other server headers untouched. */
