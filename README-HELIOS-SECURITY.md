@@ -82,6 +82,14 @@ Keep `strict-workplace` set to `true`. Leave `-Dopencms.helios.localHttp=true` u
 
 Check any external context descriptor under `$CATALINA_BASE/conf/Catalina/localhost/`. In browser developer tools, inspect the session cookie after a fresh login. Confirm Secure, HttpOnly and SameSite=Lax, then test logout and any embedded editor or sign-in integration. Use HTTPS for web users too. See [Tomcat Cookie Processor](https://tomcat.apache.org/tomcat-11.0-doc/config/cookie-processor.html).
 
+### Temporary account locks
+
+Under `<loginmanager>`, `maxBadAttempts` sets the limit for one account from one IP. Twice that value locks the same account across all IPs. The shipped values are 5 and 10 respectively. Both locks use `disableMinutes` (15 by default). For example, five failures from one IP and five from another block login even from a third IP. Requests rejected before credential verification do not add another failure.
+
+A successful standard login clears the account total and the successful IP’s counter. Other IP locks remain in effect. An administrator can unlock the account early. The incident log uses `account_locked` with detail `all_ips` for the account-wide lock. Separate Helios IP and account rate limits still apply.
+
+Counters are bounded and local to each JVM. With the shipped settings, unfinished counts expire after an hour without another failure. Restarting clears them. Multiple nodes do not share lock state.
+
 ## 4. Security logs and retention
 
 **Enabled by default.** Deploy [log4j2.xml](webapp/WEB-INF/classes/log4j2.xml). The following files appear on the first corresponding event in `WEB-INF/logs/` or the folder specified by `-Dopencms.logfolder=/var/log/opencms/`.

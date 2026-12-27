@@ -29,6 +29,7 @@ package org.opencms.security;
 
 import static com.lambdaworks.codec.Base64.decode;
 
+import org.opencms.db.CmsLoginManager;
 import org.opencms.db.CmsLoginMessage;
 import org.opencms.file.CmsObject;
 import org.opencms.file.CmsUser;
@@ -74,6 +75,60 @@ public class TestLoginAndPasswordHandler extends OpenCmsTestRunner {
         setupOpenCms(testInfo, "simpletest", "/");
     }
 
+    @Test
+    @Order(13)
+    public void testAccountCounterResetOnSuccess() throws Exception {
+
+        String name = "distributedReset";
+        String password = "testPassword";
+        getCmsObject().createUser(name, password, "", new HashMap<>());
+        int limit = OpenCms.getLoginManager().getMaxBadAttempts();
+        for (int round = 0; round < 2; round++) {
+            CmsObject guest = OpenCms.initCmsObject(OpenCms.getDefaultUsers().getUserGuest());
+            for (int i = 1; i <= limit; i++) {
+                String address = "198.51.100." + (round * limit + i);
+                Assertions.assertThrows(
+                    CmsAuthentificationException.class,
+                    () -> guest.loginUser(name, "wrong", address));
+            }
+            assertEquals(name, guest.loginUser(name, password, "198.51.100.200"));
+        }
+    }
+
+    @Test
+    @Order(12)
+    public void testAccountLockAcrossAddresses() throws Exception {
+
+        CmsObject admin = getCmsObject();
+        CmsObject guest = OpenCms.initCmsObject(OpenCms.getDefaultUsers().getUserGuest());
+        String name = "distributedLock";
+        String password = "testPassword";
+        CmsUser user = admin.createUser(name, password, "", new HashMap<>());
+        var manager = OpenCms.getLoginManager();
+        int threshold = 2 * manager.getMaxBadAttempts();
+        try {
+            for (int i = 1; i < threshold; i++) {
+                String address = "192.0.2." + i;
+                Assertions.assertThrows(
+                    CmsAuthentificationException.class,
+                    () -> guest.loginUser(name, "wrong", address));
+                assertFalse(manager.isUserLocked(user));
+            }
+            Assertions.assertThrows(
+                CmsUserDisabledException.class,
+                () -> guest.loginUser(name, "wrong", "192.0.2.100"));
+            assertTrue(manager.isUserLocked(user));
+            assertTrue(manager.isUserTempDisabled(name));
+            Assertions.assertThrows(
+                CmsUserDisabledException.class,
+                () -> guest.loginUser("/" + name, password, "192.0.2.101"));
+        } finally {
+            manager.unlockUser(admin, user);
+        }
+        assertFalse(manager.isUserTempDisabled(name));
+        assertEquals(name, guest.loginUser(name, password, "192.0.2.102"));
+    }
+
     /**
      * Tests if the password is digested and stored correctly.<p>
      *
@@ -109,6 +164,42 @@ public class TestLoginAndPasswordHandler extends OpenCmsTestRunner {
             adminUserPassword.length(),
             newPasswordDigested.length(),
             "Password length for Admin user not equal to expected digested password length");
+    }
+
+    /** Locked requests must skip password verification in both phases of a Workplace login. */
+    @Test
+    @Order(14)
+    public void testFiveFailuresPerAddressAndTenOverall() throws Exception {
+
+        String name = "twoAddressLock";
+        var manager = new CmsLoginManager(15, 5, false, "30m", null, null, null, false, null, false) {
+
+            void failLogin(String ip) throws CmsAuthentificationException {
+
+                checkInvalidLogins(name, ip);
+                addInvalidLogin(name, ip);
+            }
+        };
+        String first = "203.0.113.10";
+        String second = "203.0.113.11";
+        String third = "203.0.113.12";
+        try {
+            for (int i = 0; i < 5; i++) {
+                manager.failLogin(first);
+            }
+            Assertions.assertThrows(CmsUserDisabledException.class, () -> manager.checkInvalidLogins(name, first));
+            for (int i = 0; i < 4; i++) {
+                manager.failLogin(second);
+            }
+            manager.checkInvalidLogins(name, third);
+            manager.failLogin(second);
+            Assertions.assertThrows(CmsUserDisabledException.class, () -> manager.checkInvalidLogins(name, third));
+            manager.checkInvalidLogins("otherAccount", third);
+        } finally {
+            manager.resetUserTempDisable(name);
+        }
+        manager.checkInvalidLogins(name, first);
+        manager.checkInvalidLogins(name, third);
     }
 
     /** A correct but weak legacy password must fail without reaching the password verifier. */
@@ -209,7 +300,6 @@ public class TestLoginAndPasswordHandler extends OpenCmsTestRunner {
         }
     }
 
-    /** Locked requests must skip password verification in both phases of a Workplace login. */
     @Test
     @Order(10)
     public void testLockedLoginSkipsPasswordVerification() throws Exception {

@@ -76,15 +76,6 @@ public class CmsLoginManager {
         private int m_invalidLoginCount;
 
         /**
-         * Creates a new user data instance.<p>
-         */
-        protected CmsUserData() {
-
-            // a new instance is creted only if there already was one failed attempt
-            increaseInvalidLoginCount();
-        }
-
-        /**
          * Returns the bad attempt count for this user.<p>
          *
          * @return the bad attempt count for this user
@@ -108,10 +99,10 @@ public class CmsLoginManager {
          * Increases the bad attempt count, disables the data in case the
          * configured threshold is reached.<p>
          */
-        protected void increaseInvalidLoginCount() {
+        protected void increaseInvalidLoginCount(long threshold) {
 
             m_invalidLoginCount++;
-            if (m_invalidLoginCount >= m_maxBadAttempts) {
+            if (m_invalidLoginCount >= threshold) {
                 // threshold for bad login attempts has been reached for this user
                 if (m_disableTimeStart == 0) {
                     // only disable in case this user has not already been disabled
@@ -187,6 +178,9 @@ public class CmsLoginManager {
     /** The token lifetime. */
     protected String m_tokenLifetimeStr;
 
+    /** Account totals are independent of the number of source addresses in the pair cache. */
+    private Map<String, CmsUserData> m_accountFailures;
+
     /** The before login message. */
     private CmsLoginMessage m_beforeLoginMessage;
 
@@ -247,12 +241,12 @@ public class CmsLoginManager {
                         Math.max(60, disableMinutes + 1))).<String, Set<CmsUserData>> build().asMap();
         }
         if (m_maxBadAttempts >= 0) {
-            // otherwise the invalid login storage is sisabled
             m_disableMinutes = disableMinutes;
             m_disableMillis = disableMinutes * 60 * 1000;
-            m_storage = com.github.benmanes.caffeine.cache.Caffeine.newBuilder().maximumSize(50000).expireAfterWrite(
-                java.time.Duration.ofMinutes(Math.max(60, disableMinutes + 1))).<String, CmsUserData> build().asMap();
-
+            var counters = com.github.benmanes.caffeine.cache.Caffeine.newBuilder().maximumSize(50000).expireAfterWrite(
+                java.time.Duration.ofMinutes(Math.max(60, disableMinutes + 1)));
+            m_storage = counters.<String, CmsUserData> build().asMap();
+            m_accountFailures = counters.<String, CmsUserData> build().asMap();
         }
         m_enableSecurity = enableSecurity;
         m_tokenLifetimeStr = tokenLifetime;
@@ -340,20 +334,8 @@ public class CmsLoginManager {
             return;
         }
 
-        String key = createStorageKey(userName, remoteAddress);
-        // look up the user in the storage
-        CmsUserData userData = m_storage.get(key);
-        if ((userData != null) && (userData.isDisabled())) {
-            // The account/IP pair is already tracked in the bounded lockout cache.
-            throw new CmsUserDisabledException(
-                Messages.get().container(
-                    Messages.ERR_LOGIN_FAILED_TEMP_DISABLED_4,
-                    new Object[] {
-                        userName,
-                        remoteAddress,
-                        userData.getReleaseDate(),
-                        userData.getInvalidLoginCount()}));
-        }
+        checkLock(m_accountFailures.get(userName), userName, remoteAddress);
+        checkLock(m_storage.get(createStorageKey(userName, remoteAddress)), userName, remoteAddress);
     }
 
     /**
@@ -591,7 +573,15 @@ public class CmsLoginManager {
      *
      * @return true if the user is locked
      */
-    public boolean isUserLocked(CmsUser user) {
+    public synchronized boolean isUserLocked(CmsUser user) {
+
+        if (m_maxBadAttempts < 0) {
+            return false;
+        }
+        CmsUserData account = m_accountFailures.get(user.getName());
+        if (account != null && account.isDisabled()) {
+            return true;
+        }
 
         Set<String> keysForUser = getKeysForUser(user);
         for (String key : keysForUser) {
@@ -609,7 +599,7 @@ public class CmsLoginManager {
      * @param username to check
      * @return true if user is locked
      */
-    public boolean isUserTempDisabled(String username) {
+    public synchronized boolean isUserTempDisabled(String username) {
 
         Set<CmsUserData> data = TEMP_DISABLED_USER.get(username);
         if (data == null) {
@@ -698,7 +688,11 @@ public class CmsLoginManager {
      *
      * @param username to reset lock for
      */
-    public void resetUserTempDisable(String username) {
+    public synchronized void resetUserTempDisable(String username) {
+
+        if (m_accountFailures != null) {
+            m_accountFailures.remove(username);
+        }
 
         Set<CmsUserData> data = TEMP_DISABLED_USER.get(username);
         if (data == null) {
@@ -777,10 +771,14 @@ public class CmsLoginManager {
      *
      * @throws CmsRoleViolationException if the permission check fails
      */
-    public void unlockUser(CmsObject cms, CmsUser user) throws CmsRoleViolationException {
+    public synchronized void unlockUser(CmsObject cms, CmsUser user) throws CmsRoleViolationException {
 
         OpenCms.getRoleManager().checkRole(cms, CmsRole.ACCOUNT_MANAGER.forOrgUnit(cms.getRequestContext().getOuFqn()));
+        if (m_maxBadAttempts < 0) {
+            return;
+        }
         TEMP_DISABLED_USER.remove(user.getName());
+        m_accountFailures.remove(user.getName());
         Set<String> keysToRemove = getKeysForUser(user);
         for (String keyToRemove : keysToRemove) {
             m_storage.remove(keyToRemove);
@@ -804,26 +802,8 @@ public class CmsLoginManager {
             return;
         }
 
-        String key = createStorageKey(userName, remoteAddress);
-        // look up the user in the storage
-        CmsUserData userData = m_storage.get(key);
-        if (userData != null) {
-            // user data already contained in storage
-            userData.increaseInvalidLoginCount();
-        } else {
-            // create an new data object for this user
-            userData = new CmsUserData();
-        }
-        m_storage.put(key, userData);
-        if (userData.isDisabled()) {
-            Set<CmsUserData> disabled = TEMP_DISABLED_USER.computeIfAbsent(
-                userName,
-                k -> java.util.concurrent.ConcurrentHashMap.newKeySet());
-            disabled.removeIf(entry -> !entry.isDisabled());
-            if (disabled.add(userData)) {
-                CmsSecurityIncidentLog.report("account_locked", userName, remoteAddress, null);
-            }
-        }
+        recordFailure(m_storage, createStorageKey(userName, remoteAddress), m_maxBadAttempts, userName, remoteAddress);
+        recordFailure(m_accountFailures, userName, 2L * m_maxBadAttempts, userName, remoteAddress);
     }
 
     /**
@@ -832,7 +812,7 @@ public class CmsLoginManager {
      * @param userName the name of the user
      * @param remoteAddress the remore address (IP) from which the login attempt was made
      */
-    protected void removeInvalidLogins(String userName, String remoteAddress) {
+    protected synchronized void removeInvalidLogins(String userName, String remoteAddress) {
 
         if (m_maxBadAttempts < 0) {
             // invalid login storage is disabled
@@ -840,8 +820,24 @@ public class CmsLoginManager {
         }
 
         String key = createStorageKey(userName, remoteAddress);
-        // just remove the user from the storage
-        m_storage.remove(key);
+        // A concurrent failure may have locked the account since verification.
+        m_storage.computeIfPresent(key, (k, data) -> data.isDisabled() ? data : null);
+        m_accountFailures.computeIfPresent(userName, (k, data) -> data.isDisabled() ? data : null);
+    }
+
+    private void checkLock(CmsUserData userData, String userName, String remoteAddress)
+    throws CmsAuthentificationException {
+
+        if (userData != null && userData.isDisabled()) {
+            throw new CmsUserDisabledException(
+                Messages.get().container(
+                    Messages.ERR_LOGIN_FAILED_TEMP_DISABLED_4,
+                    new Object[] {
+                        userName,
+                        remoteAddress,
+                        userData.getReleaseDate(),
+                        userData.getInvalidLoginCount()}));
+        }
     }
 
     /**
@@ -863,5 +859,35 @@ public class CmsLoginManager {
             }
         }
         return keysToRemove;
+    }
+
+    private void recordFailure(
+        Map<String, CmsUserData> counters,
+        String key,
+        long threshold,
+        String userName,
+        String remoteAddress) {
+
+        CmsUserData userData = counters.get(key);
+        if (userData == null) {
+            userData = new CmsUserData();
+        } else if (userData.isDisabled()) {
+            return;
+        }
+        userData.increaseInvalidLoginCount(threshold);
+        counters.put(key, userData);
+        if (userData.isDisabled()) {
+            Set<CmsUserData> disabled = TEMP_DISABLED_USER.computeIfAbsent(
+                userName,
+                k -> java.util.concurrent.ConcurrentHashMap.newKeySet());
+            disabled.removeIf(entry -> !entry.isDisabled());
+            if (disabled.add(userData)) {
+                CmsSecurityIncidentLog.report(
+                    "account_locked",
+                    userName,
+                    remoteAddress,
+                    counters == m_accountFailures ? "all_ips" : null);
+            }
+        }
     }
 }
