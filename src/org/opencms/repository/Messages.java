@@ -56,6 +56,9 @@ public final class Messages extends A_CmsMessageBundle {
     public static final String ERR_OVERWRITE_0 = "ERR_OVERWRITE_0";
 
     /** Message constant for key in the resource bundle. */
+    public static final String ERR_REPOSITORY_DISABLED_0 = "ERR_REPOSITORY_DISABLED_0";
+
+    /** Message constant for key in the resource bundle. */
     public static final String ERR_UNLOCK_FAILED_0 = "ERR_UNLOCK_FAILED_0";
 
     /** Message constant for key in the resource bundle. */

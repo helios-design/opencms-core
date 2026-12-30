@@ -64,7 +64,7 @@ public class CmsUserDataResourceHandler implements I_CmsResourceInit {
      */
     public CmsUserDataResourceHandler() {
 
-        m_initialized = true;
+        m_initialized = CmsUserDataRequestManager.PUBLIC_REQUESTS_ENABLED;
     }
 
     /**
@@ -87,6 +87,10 @@ public class CmsUserDataResourceHandler implements I_CmsResourceInit {
         HttpServletResponse res)
     throws CmsResourceInitException {
 
+        // Older installations may still register this handler.
+        if (!CmsUserDataRequestManager.PUBLIC_REQUESTS_ENABLED) {
+            return resource;
+        }
         if ((resource != null) || (req == null) || (res == null)) {
             return resource;
         }

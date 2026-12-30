@@ -203,3 +203,48 @@ Validate file format and memory use in staging. The handler loads the list into 
 ```
 
 Test with separate web accounts using a known weak legacy password and a compliant password. Expect only the compliant login to succeed. Change the setting back to `false` and restart to restore the previous login behavior. Workplace enforcement, the root Admin login exception and password creation rules are independent of this setting.
+
+## Disabled public interfaces
+
+Track rollout in [SECURITY-PRIORITIES.md](SECURITY-PRIORITIES.md). For existing installations, deploy the rebuilt core JAR and merge the descriptor changes below. Preserve site-specific configuration. Restart each instance and verify in staging before production.
+
+- Public personal data requests are disabled in the JSP bean, both request creation methods and the download handler. Remove the `org.opencms.jsp.userdata.CmsUserDataResourceHandler` entry from `<resourceinit>` in `WEB-INF/config/opencms-system.xml`. The guard also applies if an older configuration still registers it. Existing self-service links stop working. Remove VFS forms and provide a replacement contact channel. Keep `<userdata>` for authorized Workplace reports. Existing request files retain their normal expiry cleanup.
+- `CmsRepository.REPOSITORY_ACCESS_ENABLED` is a build-time flag set to `false`. This denies new sessions before cache lookup for `webdav_root`, `standard` and `extended`. Keep the WebDAV servlet and mapping disabled. This flag does not control JLAN or CMIS.
+- Merge the CMIS security constraint from [web.xml](webapp/WEB-INF/web.xml) into the deployed `WEB-INF/web.xml`. Keep the CMIS listener and servlets commented out. The rule denies every method on `/cmisatom/*` and `/services/*` for all roles. Review any custom use of `/services/*` before deploying. This change leaves CMIS libraries and repository definitions in place.
+
+## Production setup and update verification
+
+After initial installation, set `wizard.enabled=false` explicitly in deployed `WEB-INF/config/opencms.properties`. The installer template enables it for first use. [OpenCms startup](src/org/opencms/main/OpenCmsCore.java#L2062) stops if it is enabled. The [setup UI](src-setup/org/opencms/setup/CmsSetupUI.java#L131) and [update UI](src-setup/org/opencms/setup/CmsUpdateUI.java#L76) also check the flag. The Helios filter logs maintenance access during normal operation. A wizard-disabled page alone does not demonstrate HTTP denial.
+
+1. In the **production-only** deployment descriptor, add this sibling of the CMIS constraint inside `<web-app>`. Keep the shared installer descriptor usable for initial installation. An [empty authorization constraint](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1#specifying-security-constraints) denies every role. Omitting method selectors covers every HTTP method.
+
+   ```xml
+   <security-constraint>
+       <web-resource-collection>
+           <web-resource-name>Closed maintenance interfaces</web-resource-name>
+           <url-pattern>/setup/*</url-pattern>
+           <url-pattern>/update/*</url-pattern>
+       </web-resource-collection>
+       <auth-constraint />
+   </security-constraint>
+   ```
+
+2. Block the public routes at every Apache virtual host, including aliases and rewritten paths. Adapt the context prefix below to the actual URL. Keep the Tomcat connector private. See [Apache authorization](https://httpd.apache.org/docs/2.4/mod/mod_authz_core.html#require).
+
+   ```apache
+   <LocationMatch "^/opencms/(setup|update)(/|$)">
+       Require all denied
+   </LocationMatch>
+   ```
+
+3. Validate and reload Apache, then restart the application with the updated descriptor. Check the normal site and Workplace still load. From an external client, run the following against each public hostname. Repeat from the host against each private Tomcat connector using its actual scheme, context and virtual host. Do not open connector access to the Internet.
+
+   ```sh
+   base=https://www.example.org/opencms
+   for path in setup setup/ update update/ services/ cmisatom/; do
+       curl -sS -o /dev/null -w "%{http_code} %{url_effective}\\n" "$base/$path"
+   done
+   ```
+
+4. Expect 403 or a deliberate 404. Investigate any 200, challenge, redirect or server error. Check both logs and the effective configuration to confirm the intended layer denied access. A proxy rejection may only appear in the proxy log. Record the host, date, path, status and layer checked. Repeat after upgrades and configuration changes.
+5. For an authorized upgrade, keep public access blocked, isolate the instance, and open only the required maintenance route internally for the maintenance window. Enable the wizard only for that window. Restore `wizard.enabled=false`, reinstate the denial, restart and repeat the checks before returning the instance to service.

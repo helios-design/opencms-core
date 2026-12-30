@@ -82,6 +82,9 @@ import jakarta.mail.internet.InternetAddress;
  */
 public class CmsUserDataRequestManager {
 
+    /** Public self-service requests are separate from authorized Workplace reports. */
+    static final boolean PUBLIC_REQUESTS_ENABLED = false;
+
     /** The name that must be used for the function detail pages for user data requests. */
     public static final String FUNCTION_NAME = "userdatarequest";
 
@@ -344,6 +347,10 @@ public class CmsUserDataRequestManager {
     public void startUserDataRequest(CmsObject cms, CmsUserDataRequestConfig config, CmsUser user)
     throws AddressException, EmailException {
 
+        if (!PUBLIC_REQUESTS_ENABLED) {
+            throw new IllegalStateException("Public user data requests are disabled.");
+        }
+
         Document doc = Jsoup.parseBodyFragment("");
         org.jsoup.nodes.Element root = doc.body().appendElement("div");
         CmsUserDataRequestInfo info = new CmsUserDataRequestInfo();
@@ -377,6 +384,10 @@ public class CmsUserDataRequestManager {
      */
     public void startUserDataRequest(CmsObject cms, CmsUserDataRequestConfig config, String email)
     throws CmsUserDataRequestException, EmailException, AddressException {
+
+        if (!PUBLIC_REQUESTS_ENABLED) {
+            throw new IllegalStateException("Public user data requests are disabled.");
+        }
 
         if (CmsStringUtil.isEmptyOrWhitespaceOnly(email)) {
             throw new IllegalArgumentException("Can not use empty email address for user data request by email.");

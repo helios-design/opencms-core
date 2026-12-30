@@ -6,6 +6,8 @@ Use this file to track proposed security work across Helios installations. Prior
 
 For settings available today, see the [deployment checklist](README-HELIOS-SECURITY.md) and [implementation guide](HELIOS-SECURITY.md). Keep credentials, client-specific incidents and sensitive evidence out of this file.
 
+See the [current authentication and interface priorities](SECURITY-PRIORITIES.md) for implementation and deployment status.
+
 ## Open recommendations
 
 | ID | Priority | Recommendation | Current status |
@@ -55,6 +57,8 @@ OpenCms exposes a [scanner interface](src/org/opencms/ade/upload/I_CmsVirusScann
 **Acceptance test** — In staging, verify a clean upload, a standard harmless antivirus test file, an archive containing that test file, a timeout and an unavailable scanner. Confirm storage outcomes and alert delivery.
 
 ### SEC-04 Maintenance endpoints
+
+Follow the [production denial and verification procedure](README-HELIOS-SECURITY.md#production-setup-and-update-verification).
 
 - [ ] Block public access to `/setup/*` and `/update/*` after installation. Keep access-attempt monitoring. WebDAV is already disabled by default.
 - [ ] Provide an explicit, time-limited maintenance procedure restricted to authorized management networks. Document how to restore the normal restrictions.

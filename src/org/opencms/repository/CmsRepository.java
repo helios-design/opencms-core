@@ -37,6 +37,7 @@ import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsRole;
+import org.opencms.security.CmsSecurityException;
 import org.opencms.workplace.CmsWorkplace;
 
 import java.security.MessageDigest;
@@ -69,6 +70,9 @@ import com.google.common.cache.CacheBuilder;
  * @since 6.5.6
  */
 public class CmsRepository extends A_CmsRepository {
+
+    /** Build-time switch for repository sessions, including WebDAV. */
+    public static final boolean REPOSITORY_ACCESS_ENABLED = false;
 
     /** The log object for this class. */
     private static final Log LOG = CmsLog.getLog(CmsRepository.class);
@@ -150,6 +154,9 @@ public class CmsRepository extends A_CmsRepository {
     @Override
     public I_CmsRepositorySession login(String userName, String password) throws CmsException {
 
+        if (!REPOSITORY_ACCESS_ENABLED) {
+            throw new CmsSecurityException(Messages.get().container(Messages.ERR_REPOSITORY_DISABLED_0));
+        }
         CmsObject cms;
         // Cache CmsObjects for 30 seconds to avoid expensive password checks
         // (We always copy the cached values, so it's safe for multithreading)

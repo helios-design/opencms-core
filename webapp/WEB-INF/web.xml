@@ -383,6 +383,16 @@
         </taglib>
     </jsp-config>
 
+    <!-- Deny all methods on both CMIS bindings, even if a servlet is registered later. -->
+    <security-constraint>
+        <web-resource-collection>
+            <web-resource-name>Disabled CMIS endpoints</web-resource-name>
+            <url-pattern>/services/*</url-pattern>
+            <url-pattern>/cmisatom/*</url-pattern>
+        </web-resource-collection>
+        <auth-constraint />
+    </security-constraint>
+
     <!-- **************************** CMIS configuration ********************************* -->
 
 <!-- 

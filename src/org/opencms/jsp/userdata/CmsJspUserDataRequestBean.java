@@ -157,6 +157,10 @@ public class CmsJspUserDataRequestBean {
      */
     public String action(CmsObject cms, Map<String, String[]> reqParameters) throws CmsException {
 
+        if (!CmsUserDataRequestManager.PUBLIC_REQUESTS_ENABLED) {
+            m_errorHtml = "";
+            return State.error.toString();
+        }
         init(reqParameters);
 
         CmsResource page = cms.readResource(cms.getRequestContext().getUri());
