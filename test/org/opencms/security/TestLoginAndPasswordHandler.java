@@ -166,12 +166,12 @@ public class TestLoginAndPasswordHandler extends OpenCmsTestRunner {
             "Password length for Admin user not equal to expected digested password length");
     }
 
-    /** Locked requests must skip password verification in both phases of a Workplace login. */
     @Test
     @Order(14)
     public void testFiveFailuresPerAddressAndTenOverall() throws Exception {
 
         String name = "twoAddressLock";
+        getCmsObject().createUser(name, "testPassword", "", new HashMap<>());
         var manager = new CmsLoginManager(15, 5, false, "30m", null, null, null, false, null, false) {
 
             void failLogin(String ip) throws CmsAuthentificationException {
@@ -594,6 +594,47 @@ public class TestLoginAndPasswordHandler extends OpenCmsTestRunner {
         } catch (Exception exc) {
             echo("ulary invalid:" + exc.getMessage());
         }
+    }
+
+    @Test
+    @Order(15)
+    public void testPersistentWebUserLock() throws Exception {
+
+        CmsObject admin = getCmsObject();
+        var ou = OpenCms.getOrgUnitManager().createOrganizationalUnit(
+            admin,
+            "/lockWeb",
+            "Lockout test",
+            CmsOrganizationalUnit.FLAG_WEBUSERS,
+            null);
+        String password = "testPassword";
+        CmsUser user = admin.createUser(ou.getName() + "visitor", password, "", new HashMap<>());
+        String name = user.getName();
+        assertTrue(user.isWebuser());
+        CmsObject guest = OpenCms.initCmsObject(OpenCms.getDefaultUsers().getUserGuest());
+        var manager = OpenCms.getLoginManager();
+        int limit = manager.getMaxBadAttempts();
+        var restarted = new CmsLoginManager(15, limit, false, "30m", null, null, null, false, null, false);
+        try {
+            for (int i = 0; i < 2 * limit; i++) {
+                String address = "203.0.113." + (100 + i);
+                Assertions.assertThrows(
+                    CmsAuthentificationException.class,
+                    () -> guest.loginUser(name, "incorrect", address));
+            }
+            assertTrue(restarted.isUserLocked(user));
+            Assertions.assertThrows(
+                CmsUserDisabledException.class,
+                () -> restarted.checkInvalidLogins(name, "192.0.2.130"));
+            Assertions.assertThrows(
+                CmsUserDisabledException.class,
+                () -> guest.loginUser(name, password, "192.0.2.130"));
+            assertTrue(admin.readUser(name).isEnabled());
+        } finally {
+            restarted.unlockUser(admin, user);
+        }
+        assertFalse(manager.isUserLocked(user));
+        assertEquals(name, guest.loginUser(name, password, "192.0.2.130"));
     }
 
     /**

@@ -58,7 +58,7 @@ Settings below are children of `<helios-security>` in `WEB-INF/config/opencms-sy
 | 2.8 | Browser Basic authentication is off by default. Disable unused credential paths to keep sign-ins on the intended interactive flow. Check integrations before explicitly re-enabling Basic. WebDAV remains disabled by default. |
 | 3.1 | Workplace idle timeout 20 minutes, absolute lifetime eight hours. Selected sensitive changes including role membership and JSP writes require a login within 15 minutes. A stale session requires signing in again and retrying. Password changes, disabling an account and removal from a group revoke sessions. Session cookies use Secure, HttpOnly and cookie-only tracking. Tomcat sets SameSite=Lax. |
 
-Limits, administrator IP comparisons and email throttling are in memory per JVM. Recovery consumption is synchronized within one JVM. For clusters, use shared rate limiting and coordinate recovery through one node or add transactional cross-node token consumption. Confirm session revocation with the deployed session store.
+The login manager persists account totals and account/IP counters in [CMS_LOGIN_FAILURES](MYSQL-LOGIN-FAILURES.md). Helios rate limits, administrator IP comparisons and email throttling remain in memory per JVM. Recovery consumption is synchronized within one JVM. For clusters, use shared rate limiting and coordinate recovery through one node or add transactional cross-node token consumption. Confirm session revocation with the deployed session store.
 
 ## Password strength at sign-in
 

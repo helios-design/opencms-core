@@ -128,4 +128,10 @@ public class CmsSqlManager {
 
         return m_driverManager.getIdleConnections(dbPoolUrl);
     }
+
+    /** Returns a connection to the pool containing CMS_USERS and CMS_LOGIN_FAILURES. */
+    Connection getUserConnection() throws SQLException {
+
+        return getConnectionByUrl(m_driverManager.getPropertyConfiguration().get("db.user.pool"));
+    }
 }

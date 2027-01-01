@@ -4,7 +4,8 @@ Reviewed 30 December 2026. This list tracks the current authentication work alon
 
 | Priority | Work | Status |
 |---|---|---|
-| High | Persist account and IP failure counters and lock expiry across restarts | Open. Preserve administrative disablement separately. |
+| High | Persist account and account/IP lockouts across restarts | Implemented. [MySQL migration](MYSQL-LOGIN-FAILURES.md) required before upgrade. |
+| High | Share separate IP-wide and other Helios rate limits across nodes | Open. These counters remain in memory. |
 | High | Make public login failures consistent for unknown, incorrect, disabled and locked accounts | Open. Check response body, status and timing. |
 | High | Disable public personal data requests and existing download links | Implemented and tested locally. Authorized Workplace reports retained. |
 | High | Disable CmsRepository login and keep WebDAV unmapped | Implemented and tested locally. |
@@ -18,6 +19,8 @@ Reviewed 30 December 2026. This list tracks the current authentication work alon
 | Deferred | Change persistent login token behavior during temporary account lockouts | Leave unchanged. |
 
 ## Verification history
+
+**30 December 2026** — Built `opencms.jar` with persistent account and account/IP lockouts. All 40 tests passed across TestLoginFailureStore, TestLoginAndPasswordHandler, TestConfiguration, TestHeliosSecurity, TestLoginAudit and TestDisabledInterfaces. [Persistence tests](test/org/opencms/db/TestLoginFailureStore.java) reopened a disk-backed HSQLDB database and covered concurrent updates, transaction rollback, expiry and reset. The MySQL migration matches the setup SQL. Run it in MySQL staging before production. Existing memory-only counts cannot be migrated.
 
 **30 December 2026** — Built `opencms.jar`. All 31 tests passed across TestDisabledInterfaces, TestConfiguration, TestHeliosSecurity and TestLoginAndPasswordHandler. [Interface tests](test/org/opencms/security/TestDisabledInterfaces.java) cover public request denial, repository login denial and the shipped servlet descriptor. XML checks do not establish live HTTP behavior. Follow the [rollout instructions](README-HELIOS-SECURITY.md#disabled-public-interfaces) before marking any deployment verified.
 

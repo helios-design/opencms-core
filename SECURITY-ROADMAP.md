@@ -90,7 +90,8 @@ Follow the [production denial and verification procedure](README-HELIOS-SECURITY
 
 ### SEC-08 Multi-node authentication
 
-- [ ] Share account and IP failure counters, blocks, reset quotas, administrator login history and alert throttling across nodes serving the same installation.
+- [x] Persist account and account/IP login counters and temporary locks in the [user database](MYSQL-LOGIN-FAILURES.md).
+- [ ] Share separate Helios rate limits, IP-wide blocks, reset quotas, administrator login history and alert throttling across nodes serving the same installation.
 - [ ] Make recovery-token consumption atomic across nodes. Verify session revocation after password changes, account disablement, role removal and conversion to a service account.
 - [ ] Document shared-store outage behavior. Preserve local password-hashing concurrency limits to protect each JVM.
 

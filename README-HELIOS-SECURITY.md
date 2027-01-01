@@ -88,7 +88,7 @@ Under `<loginmanager>`, `maxBadAttempts` sets the limit for one account from one
 
 A successful standard login clears the account total and the successful IP’s counter. Other IP locks remain in effect. An administrator can unlock the account early. The incident log uses `account_locked` with detail `all_ips` for the account-wide lock. Separate Helios IP and account rate limits still apply.
 
-Counters are bounded and local to each JVM. With the shipped settings, unfinished counts expire after an hour without another failure. Restarting clears them. Multiple nodes do not share lock state.
+**Before upgrading an existing MySQL installation, apply the [CMS_LOGIN_FAILURES migration](MYSQL-LOGIN-FAILURES.md).** Fresh setups create the table automatically. Account and account/IP counters and lock expiry survive restarts and are shared by instances using the same user database. Unfinished counts expire after an hour without another failure under the shipped settings. A database error during a lock check prevents login. Separate Helios traffic limits remain local to each JVM.
 
 ## 4. Security logs and retention
 
