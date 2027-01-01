@@ -146,6 +146,10 @@ final class CmsIpBlocklistPanel extends VerticalLayout {
 
     private static String actor(String id) {
 
+        if (CmsIpBlocklist.AUTOMATIC_ACTOR.equals(id)) {
+            return "Helios (automatic)";
+        }
+
         try {
             return A_CmsUI.getCmsObject().readUser(new CmsUUID(id)).getName();
         } catch (CmsException e) {

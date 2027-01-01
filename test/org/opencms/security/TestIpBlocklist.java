@@ -37,7 +37,9 @@ import org.opencms.file.CmsObject;
 import org.opencms.main.CmsUIServlet;
 import org.opencms.main.OpenCms;
 import org.opencms.test.OpenCmsTestRunner;
+import org.opencms.test.mock.CmsMockHttpServletRequest;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.List;
@@ -50,6 +52,7 @@ import org.apache.logging.log4j.core.appender.OpenCmsTestLogAppender;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.vaadin.server.VaadinService;
 import com.vaadin.server.VaadinServlet;
@@ -58,7 +61,20 @@ import com.vaadin.ui.Grid;
 import com.vaadin.ui.VerticalLayout;
 import com.vaadin.util.CurrentInstance;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 public class TestIpBlocklist extends OpenCmsTestRunner {
+
+    // The servlet filter normally binds this request at run level 4. Tests run without a container.
+    @SuppressWarnings("unchecked")
+    private static AutoCloseable client(String ip) throws Exception {
+
+        var field = CmsHeliosSecurityFilter.class.getDeclaredField("CURRENT");
+        field.setAccessible(true);
+        var current = (ThreadLocal<HttpServletRequest>)field.get(null);
+        current.set(new CmsMockHttpServletRequest().withRemoteAddr(ip));
+        return current::remove;
+    }
 
     @Override
     @BeforeAll
@@ -68,11 +84,160 @@ public class TestIpBlocklist extends OpenCmsTestRunner {
     }
 
     @Test
+    public void testAutomaticBlockExceptions(@TempDir Path config) throws Exception {
+
+        Files.writeString(
+            config.resolve("helios-workplace-allowlist.xml"),
+            "<workplace-allowlist><allow>198.51.100.0/24</allow></workplace-allowlist>");
+        var settings = new CmsHeliosSecurity(
+            Map.of("ip-auto-block-enabled", "true", "workplace-allowlist", "true", "failures-per-ip-minute", "2"),
+            config);
+        var policy = settings.blocklist();
+        var admin = getCmsObject();
+        String ip = "192.0.2.75";
+        try (var executor = new ScheduledThreadPoolExecutor(1)) {
+            policy.start(executor, "opencms:default");
+            assertFalse(policy.autoBlock(ip, "internal"));
+            for (String exempt : List.of("127.0.0.1", "::1", "198.51.100.25")) {
+                try (var request = client(exempt)) {
+                    assertFalse(policy.autoBlock(exempt, "exempt"));
+                    assertFalse(policy.autoBlock(ip, "different address"));
+                }
+            }
+            policy.save(admin, null, ip, "Manual exception", false, 0, false);
+            var original = policy.list(admin, false).stream().filter(
+                r -> r.address().equals(ip)).findFirst().orElseThrow();
+            try (var request = client(ip)) {
+                settings.limits().failure("first", ip);
+                settings.limits().failure("second", ip);
+                assertTrue(policy.list(admin, true).contains(original));
+                assertTrue(policy.test(admin, ip).isEmpty());
+            } finally {
+                policy.delete(admin, original);
+            }
+        }
+    }
+
+    @Test
+    public void testAutomaticLoginBlock() throws Exception {
+
+        var admin = getCmsObject();
+        var config = new CmsHeliosSecurity(Map.of("ip-auto-block-enabled", "true"), Path.of("."));
+        var policy = config.blocklist();
+        var limits = config.limits();
+        String ip = "192.0.2.178";
+        try (var executor = new ScheduledThreadPoolExecutor(1); var request = client(ip)) {
+            policy.start(executor, "opencms:default");
+            for (int i = 0; i < 20; i++) {
+                assertTrue(policy.test(admin, ip).isEmpty());
+                try {
+                    limits.check("user" + i, ip);
+                    limits.failure("user" + i, ip);
+                } catch (CmsAuthentificationException retry) {
+                    assertTrue(i >= 5);
+                }
+            }
+            var block = policy.test(admin, ip).getFirst();
+            try {
+                assertEquals(32, block.prefix());
+                assertEquals(TimeUnit.HOURS.toMillis(24), block.expires() - block.created());
+                assertEquals(CmsIpBlocklist.AUTOMATIC_ACTOR, block.creator());
+                assertFalse(limits.resetAllowed("another", ip));
+                assertFalse(policy.resetTokenAllowed("another", ip));
+                assertTrue(policy.test(admin, "192.0.2.179").isEmpty());
+                assertTrue(policy.autoBlock(ip, "duplicate"));
+                assertTrue(policy.reload());
+                assertEquals(List.of(block), policy.test(admin, ip));
+            } finally {
+                policy.delete(admin, block);
+            }
+        }
+    }
+
+    @Test
+    public void testAutomaticResetBlock() throws Exception {
+
+        var admin = getCmsObject();
+        var config = new CmsHeliosSecurity(
+            Map.of("ip-auto-block-enabled", "true", "ip-auto-block-hours", "2"),
+            Path.of("."));
+        var policy = config.blocklist();
+        String ip = "2001:db8:feed::34";
+        try (var executor = new ScheduledThreadPoolExecutor(1); var request = client(ip)) {
+            policy.start(executor, "opencms:default");
+            for (int i = 0; i < 30; i++) {
+                assertEquals(i < 3, config.limits().resetAllowed("recovery", ip));
+            }
+            assertTrue(policy.test(admin, ip).isEmpty());
+            assertFalse(config.limits().resetAllowed("recovery", ip));
+            var block = policy.test(admin, ip).getFirst();
+            try {
+                assertEquals(128, block.prefix());
+                assertEquals(TimeUnit.HOURS.toMillis(2), block.expires() - block.created());
+                assertThrows(CmsAuthentificationException.class, () -> config.limits().check("another", ip));
+                try (var db = OpenCms.getSqlManager().getConnection("default");
+                var sql = db.prepareStatement("UPDATE CMS_IP_BLOCKLIST SET DATE_EXPIRES=1 WHERE BLOCK_ID=?")) {
+                    sql.setString(1, block.id());
+                    assertEquals(1, sql.executeUpdate());
+                }
+                assertTrue(policy.reload());
+                assertTrue(policy.test(admin, ip).isEmpty());
+                assertTrue(policy.autoBlock(ip, "new abuse"));
+                var renewed = policy.test(admin, ip).getFirst();
+                assertEquals(block.id(), renewed.id());
+                assertEquals("new abuse", renewed.reason());
+            } finally {
+                policy.delete(
+                    admin,
+                    policy.list(admin, false).stream().filter(
+                        r -> r.id().equals(block.id())).findFirst().orElseThrow());
+            }
+        }
+    }
+
+    @Test
+    public void testConcurrentNodeBlock() throws Exception {
+
+        var admin = getCmsObject();
+        var values = Map.of("ip-auto-block-enabled", "true");
+        var first = new CmsHeliosSecurity(values, Path.of(".")).blocklist();
+        var second = new CmsHeliosSecurity(values, Path.of(".")).blocklist();
+        String ip = "192.0.2.140";
+        try (var executor = new ScheduledThreadPoolExecutor(1); var request = client(ip)) {
+            first.start(executor, "opencms:default");
+            second.start(executor, "opencms:default");
+            assertTrue(first.autoBlock(ip, "original"));
+            var rule = first.test(admin, ip).getFirst();
+            try {
+                // Node two still has the old snapshot when it attempts the same insert.
+                assertTrue(second.test(admin, ip).isEmpty());
+                assertTrue(second.autoBlock(ip, "duplicate"));
+                assertEquals(List.of(rule), second.test(admin, ip));
+                assertTrue(first.reload());
+                assertEquals(List.of(rule), first.test(admin, ip));
+            } finally {
+                first.delete(admin, rule);
+            }
+        }
+    }
+
+    @Test
     public void testConfiguration() throws Exception {
 
         var config = new CmsHeliosSecurity(Map.of(), Path.of("."));
         var defaults = config.blocklist();
         assertEquals(300, defaults.refreshSeconds);
+        assertFalse(defaults.automatic);
+        assertFalse(
+            new CmsHeliosSecurity(
+                Map.of("ip-blocklist-enabled", "false", "ip-auto-block-enabled", "true"),
+                Path.of(".")).blocklist().automatic);
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new CmsHeliosSecurity(Map.of("ip-auto-block-hours", "0"), Path.of(".")));
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new CmsHeliosSecurity(Map.of("ip-auto-block-enabled", "yes"), Path.of(".")));
         assertTrue(defaults.enabled());
         assertThrows(CmsAuthentificationException.class, () -> config.limits().check("admin", "192.0.2.4"));
         assertFalse(config.limits().resetAllowed("admin", "192.0.2.4"));

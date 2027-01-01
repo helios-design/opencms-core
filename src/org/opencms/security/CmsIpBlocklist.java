@@ -33,6 +33,7 @@ import org.opencms.main.OpenCms;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -44,7 +45,7 @@ import org.apache.commons.logging.Log;
 
 import com.google.common.net.InetAddresses;
 
-/** Persistent, administrator-managed restrictions on password authentication and recovery. */
+/** Persistent restrictions on password authentication and recovery. */
 public final class CmsIpBlocklist {
 
     /** The database modification timestamp also serves as the optimistic edit version. */
@@ -79,12 +80,25 @@ public final class CmsIpBlocklist {
     private static final Log LOG = CmsLog.getLog(CmsIpBlocklist.class);
     private static final String COLUMNS = "BLOCK_ID, IP_ADDRESS, PREFIX_LENGTH, REASON, ENABLED, DATE_CREATED, "
         + "DATE_EXPIRES, DATE_MODIFIED, CREATED_BY, MODIFIED_BY";
+    public static final String AUTOMATIC_ACTOR = "00000000-0000-0000-0000-000000000000";
     private final boolean enabled;
+    private final CmsWorkplaceAccess allowlist;
+    final boolean automatic;
+    final long automaticDuration;
     final int refreshSeconds;
     private volatile Snapshot snapshot;
     private String pool;
 
-    CmsIpBlocklist(boolean enabled, int refreshSeconds) {
+    CmsIpBlocklist(
+        boolean enabled,
+        int refreshSeconds,
+        boolean automatic,
+        long duration,
+        CmsWorkplaceAccess allowlist) {
+
+        this.automatic = enabled && automatic;
+        automaticDuration = duration;
+        this.allowlist = allowlist;
 
         this.enabled = enabled;
         this.refreshSeconds = refreshSeconds;
@@ -162,6 +176,68 @@ public final class CmsIpBlocklist {
         return network.prefix() < (network.bytes().length == 4 ? 16 : 48);
     }
 
+    /** Only the client of the current HTTP request can be automatically blocked. */
+    synchronized boolean autoBlock(String ip, String reason) {
+
+        if (!automatic
+            || snapshot == null
+            || ip == null
+            || !ip.equals(CmsHeliosSecurityFilter.clientIp())
+            || !InetAddresses.isInetAddress(ip)
+            || (allowlist != null && allowlist.allows(ip))) {
+            return false;
+        }
+        var address = InetAddresses.forString(ip);
+        if (address.isLoopbackAddress() || address.isAnyLocalAddress() || address.isMulticastAddress()) {
+            return false;
+        }
+        String host = InetAddresses.toAddrString(address);
+        int prefix = address.getAddress().length * 8;
+        long now = System.currentTimeMillis();
+        for (Match match : snapshot.matches) {
+            if (match.rule.active(now) && match.network.contains(address.getAddress())) {
+                return true;
+            }
+        }
+        Rule previous = snapshot.rules.stream().filter(
+            r -> r.prefix == prefix && r.address.equals(host)).findFirst().orElse(null);
+        // Preserve manual rules, including paused entries and administrator edits.
+        if (previous != null && (!previous.enabled || !AUTOMATIC_ACTOR.equals(previous.editor))) {
+            return false;
+        }
+        Rule rule = new Rule(
+            previous == null ? UUID.randomUUID().toString() : previous.id,
+            host,
+            prefix,
+            reason,
+            true,
+            previous == null ? now : previous.created,
+            now + automaticDuration,
+            now,
+            AUTOMATIC_ACTOR,
+            AUTOMATIC_ACTOR);
+        try {
+            write(previous, rule);
+        } catch (SQLException | IllegalStateException e) {
+            // A concurrent node may already have inserted or renewed this address.
+            if (reload()
+                && snapshot.rules.stream().anyMatch(
+                    r -> r.prefix == prefix && r.address.equals(host) && !r.equals(previous))) {
+                return snapshot.rules.stream().anyMatch(
+                    r -> r.prefix == prefix && r.address.equals(host) && r.active(now));
+            }
+            LOG.error("Could not save an automatic IP block.", e);
+            CmsSecurityIncidentLog.report("ip_blocklist_auto_failed", null, host, reason);
+            return false;
+        }
+        CmsSecurityIncidentLog.report(
+            "ip_blocklist_auto_added",
+            null,
+            host,
+            rule.id + " " + rule.network() + " " + reason + " until " + Instant.ofEpochMilli(rule.expires));
+        return true;
+    }
+
     /** A null previous rule means insert. All checks also run for re-enabling and editing. */
     public synchronized void save(
         CmsObject cms,
@@ -231,7 +307,12 @@ public final class CmsIpBlocklist {
             event,
             cms.getRequestContext().getCurrentUser().getName(),
             ip,
-            rule.id + " " + rule.network());
+            rule.id
+                + " "
+                + rule.network()
+                + (!rule.enabled
+                ? " disabled"
+                : rule.expires == 0 ? " permanent" : " until " + Instant.ofEpochMilli(rule.expires)));
     }
 
     private static String client(CmsObject cms) {

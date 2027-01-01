@@ -71,7 +71,7 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
         }
     }
 
-    private static void assertSender(Email mail, String sender, org.junit.jupiter.api.function.Executable send)
+    private static List<String> assertSender(Email mail, String sender, org.junit.jupiter.api.function.Executable send)
     throws Exception {
 
         // Dumbster only exposes message headers. Capture the SMTP transaction as well.
@@ -109,6 +109,7 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
             List<String> lines = transcript.get(6, java.util.concurrent.TimeUnit.SECONDS);
             assertTrue(lines.contains("MAIL FROM:<" + sender + ">"));
             assertTrue(lines.contains("From: " + sender));
+            return lines;
         }
     }
 
@@ -243,7 +244,12 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
     @Test
     public void testLimits() throws Exception {
 
-        CmsAuthenticationLimits limits = new CmsAuthenticationLimits(2, 3, 60000, 1, new CmsIpBlocklist(false, 300));
+        CmsAuthenticationLimits limits = new CmsAuthenticationLimits(
+            2,
+            3,
+            60000,
+            1,
+            new CmsIpBlocklist(false, 300, false, 0, null));
         limits.failure("one", "a");
         limits.failure("two", "a");
         Assertions.assertThrows(CmsAuthentificationException.class, () -> limits.check("three", "a"));
@@ -276,6 +282,10 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
     @Test
     public void testLocalAlerts() throws Exception {
 
+        for (String type : List.of("ip_blocklist_auto_added", "ip_blocklist_added")) {
+            assertTrue(CmsSecurityAlerts.reserve(type, 1000, 100));
+            assertTrue(CmsSecurityAlerts.reserve(type, 1000, 101));
+        }
         assertTrue(CmsSecurityAlerts.reserve("test_event", 1000, 100));
         assertFalse(CmsSecurityAlerts.reserve("test_event", 1000, 200));
         assertTrue(CmsSecurityAlerts.reserve("test_event", 1000, 1100));
@@ -290,7 +300,14 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
         assertFalse(sender.equals(original));
 
         var incident = new CmsSimpleMail();
-        assertSender(incident, sender, () -> CmsSecurityAlerts.sendIncident(incident, custom, "test", "Incident"));
+        String type = "ip_blocklist_auto_added";
+        var lines = assertSender(
+            incident,
+            sender,
+            () -> CmsSecurityAlerts.sendIncident(incident, custom, type, "192.0.2.45/32"));
+        assertTrue(lines.contains("RCPT TO:<" + recipient + ">"));
+        assertTrue(lines.contains("Subject: OpenCms security incident - " + type));
+        assertTrue(lines.contains("192.0.2.45/32"));
         assertSender(ordinary, original, () -> CmsSecurityAlerts.sendIncident(ordinary, defaults, "test", "Incident"));
 
         var confirmation = new CmsSimpleMail();

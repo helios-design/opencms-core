@@ -146,7 +146,7 @@ To override the sender for incident alerts only, add this optional setting insid
 
 Use one bare email address without display names, surrounding whitespace or line breaks. Invalid values fail configuration initialization. Omit the setting to keep the usual OpenCms sender. The configured SMTP relay must permit the address for both the envelope sender (`MAIL FROM`) and the visible `From` header. Password recovery, password confirmations and other mail keep their existing senders.
 
-Use a test mailbox in staging. Trigger one Workplace domain denial, confirm the incident file entry and check delivery. Repeated events of the same type are throttled per JVM. Check application logs for delivery or queue errors. Restore the intended production recipient before rollout.
+Use a test mailbox in staging. Trigger one Workplace domain denial, confirm the incident file entry and check delivery. Repeated events of the same type are throttled per JVM, except for individual blocklist additions. Check application logs for delivery or queue errors. Restore the intended production recipient before rollout.
 
 ## 6. Workplace IP allowlist
 
@@ -184,6 +184,26 @@ To override the defaults, edit these entries under `<helios-security>` in `WEB-I
 **Manage rules.** Verify that Tomcat supplies the actual client IP first. A proxy address shared by users could block everyone. Sign in as a root administrator and open **Workplace → Administration → IP Blocklist**. Enter a numeric IP or CIDR such as `192.0.2.45`, `198.51.100.0/24` or `2001:db8:1234::/48`. Review the normalized network, supply a reason and choose a duration, UTC expiry or permanent block. The app rejects /0 and prevents enabling a rule that includes your current address. Networks broader than IPv4 /16 or IPv6 /48 require confirmation. Use **Test IP address** to find all active matches, including overlapping rules. Changes require a recent login.
 
 **Refresh and recovery.** Saves take effect locally immediately. Other nodes read the shared table every five minutes by default. **Refresh** reloads the current node. Expired rules stop matching without waiting for a refresh. If a reload fails, the node keeps its last valid rules. If it has never loaded a valid list, it denies password login and recovery until a retry succeeds. Correct database access or invalid rules and verify the next refresh. For an accidental lockout, use an unaffected admin address to disable the rule. As an emergency measure, setting `ip-blocklist-enabled` to `false` and restarting suspends enforcement and the admin app while preserving the table. Correct the offending row before re-enabling and restarting.
+
+### Automatically block abusive addresses
+
+Automatic blocking is **off by default**. Verify that Tomcat supplies the real client IP and consider users behind a shared VPN or office gateway before enabling it. Install the updated JAR, keep `ip-blocklist-enabled` set to `true`, add or update these entries under `<helios-security>` in `WEB-INF/config/opencms-system.xml` and restart each node. The existing `CMS_IP_BLOCKLIST` table needs no migration.
+
+```xml
+<setting name="ip-auto-block-enabled">true</setting>
+<setting name="ip-auto-block-hours">24</setting>
+```
+
+The duration defaults to 24 hours. An individual address qualifies when either condition occurs on one node.
+
+- The IP reaches `failures-per-ip-minute` (default 20) within one minute. Failed logins and rapid retries rejected during login backoff both count. An account lock by itself does not qualify.
+- The IP exceeds ten times `resets-per-hour` within one hour (default trigger on request 31). This includes requests already rejected by the per-account recovery limit.
+
+Only the current HTTP client can trigger an automatic block. Helios skips loopback, unspecified and multicast addresses and addresses covered by an enabled Workplace allowlist. It adds only a single IPv4 /32 or IPv6 /128. It leaves exact rules created or edited by administrators alone, including disabled or expired entries. Existing active blocks are never extended by denied requests. New abuse after expiry can renew an untouched automatic entry. These rules display **Helios (automatic)** in the Workplace.
+
+With `email-alerts` enabled, each committed manual addition (`ip_blocklist_added`) and each automatic addition or renewal (`ip_blocklist_auto_added`) queues its own email to `alert-recipient`, even within the usual alert interval. The automatic event includes the address, reason and UTC expiry. A duplicate attempt does not send another addition email. Delivery uses the existing best-effort security mail queue. Monitor SMTP and queue errors and check for `ip_blocklist_auto_failed` if a write fails.
+
+Setting `ip-auto-block-enabled` to `false` stops new automatic additions after restart. Existing blocks remain until expiry or administrative removal. Ordinary login and recovery rate limits continue independently.
 
 ## 7. Service accounts
 

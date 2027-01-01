@@ -6,6 +6,7 @@ Reviewed 1 January 2027. This list tracks the current authentication work alongs
 |---|---|---|
 | High | Persist account and account/IP lockouts across restarts | Implemented. [MySQL migration](MYSQL-LOGIN-FAILURES.md) required before upgrade. |
 | High | Manage persistent IP and CIDR blocks for login and password recovery | Implemented. [Rollout and administration](README-HELIOS-SECURITY.md#login-and-password-recovery-ip-blocklist). Verify MySQL permissions and the trusted client IP in staging. |
+| High | Automatically block abusive login and recovery clients | Implemented as an [opt-in setting](README-HELIOS-SECURITY.md#automatically-block-abusive-addresses). Verify proxy handling, shared client networks and alert delivery before enabling. |
 | High | Share separate IP-wide and other Helios rate limits across nodes | Open. These counters remain in memory. |
 | High | Make public login failures consistent for unknown, incorrect, disabled and locked accounts | Open. Check response body, status and timing. |
 | High | Disable public personal data requests and existing download links | Implemented and tested locally. Authorized Workplace reports retained. |
@@ -20,6 +21,8 @@ Reviewed 1 January 2027. This list tracks the current authentication work alongs
 | Deferred | Change persistent login token behavior during temporary account lockouts | Leave unchanged. |
 
 ## Verification history
+
+**1 January 2027** — Built `opencms.jar` and passed 51 tests across seven suites. HSQLDB tests covered automatic login and recovery blocks, expiry and renewal, duplicate inserts from a second node, administrator exceptions and allowlisted addresses. Local SMTP tests checked the automatic block alert subject, recipient and sender. Production delivery remains unverified.
 
 **1 January 2027** — Built `opencms.jar` and passed 47 targeted tests across seven suites. [Blocklist tests](test/org/opencms/security/TestIpBlocklist.java) cover automatic creation on HSQLDB, administrator permissions, panel construction, IP matching, login and recovery restrictions, cross-node refresh and failed reloads. Live MySQL and browser verification remain pending.
 

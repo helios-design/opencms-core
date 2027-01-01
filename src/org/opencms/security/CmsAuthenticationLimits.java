@@ -79,11 +79,11 @@ public final class CmsAuthenticationLimits {
 
         blocklist.checkLogin(user, ip);
 
-        if (user == null
-            || user.length() > 512
-            || blocked("retry:" + ip)
-            || blocked("ip:" + ip)
-            || blocked("account:" + key(user))) {
+        boolean retry = blocked("retry:" + ip);
+        if (retry && user != null && user.length() <= 512) {
+            recordLoginAbuse(ip);
+        }
+        if (user == null || user.length() > 512 || retry || blocked("ip:" + ip) || blocked("account:" + key(user))) {
             throw new CmsAuthentificationException(Messages.get().container(Messages.ERR_AUTH_BUSY_0));
         }
     }
@@ -100,6 +100,7 @@ public final class CmsAuthenticationLimits {
         if (user == null || user.length() > 512) {
             return;
         }
+        recordLoginAbuse(ip);
         Window byIp = hit("ip:" + ip, ipLimit, 60000, block);
         Window account = hit("account:" + key(user), accountLimit, 900000, 900000);
         if (byIp.count >= 5 && byIp.count < ipLimit) {
@@ -119,6 +120,20 @@ public final class CmsAuthenticationLimits {
             return false;
         }
 
+        if (blocklist.automatic
+            && user != null
+            && user.length() <= 512
+            && ip != null
+            && ip.equals(CmsHeliosSecurityFilter.clientIp())) {
+            // Include requests rejected by the per-account limit, without changing ordinary reset counters.
+            String key = "auto-reset:" + ip;
+            int threshold = 10 * resets + 1;
+            if (!blocked(key) && hit(key, threshold, 3600000, 3600000).count == threshold) {
+                if (blocklist.autoBlock(ip, threshold + " password reset requests in one hour")) {
+                    return false;
+                }
+            }
+        }
         if (user == null
             || user.length() > 512
             || blocked("reset-ip:" + ip)
@@ -149,6 +164,17 @@ public final class CmsAuthenticationLimits {
             }
             return new Window(w.start, w.count + 1, w.count + 1 >= max ? now + penalty : 0);
         });
+    }
+
+    private void recordLoginAbuse(String ip) {
+
+        if (blocklist.automatic && ip != null && ip.equals(CmsHeliosSecurityFilter.clientIp())) {
+            // Backoff rejects rapid retries before password verification. Count these only for IP abuse.
+            String key = "auto-login:" + ip;
+            if (!blocked(key) && hit(key, ipLimit, 60000, 60000).count == ipLimit) {
+                blocklist.autoBlock(ip, ipLimit + " login failures or rapid retries in one minute");
+            }
+        }
     }
 
     private record Window(long start, int count, long until) {}

@@ -80,7 +80,10 @@ public final class CmsHeliosSecurity {
         : null;
         blocklist = new CmsIpBlocklist(
             flag(values, "ip-blocklist-enabled", true),
-            number(values, "ip-blocklist-refresh-seconds", 300));
+            number(values, "ip-blocklist-refresh-seconds", 300),
+            flag(values, "ip-auto-block-enabled", false),
+            TimeUnit.HOURS.toMillis(number(values, "ip-auto-block-hours", 24)),
+            allowlist);
         limits = new CmsAuthenticationLimits(
             number(values, "failures-per-ip-minute", 20),
             number(values, "failures-per-account-quarter-hour", 15),

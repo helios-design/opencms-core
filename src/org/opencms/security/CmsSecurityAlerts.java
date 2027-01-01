@@ -80,6 +80,10 @@ public final class CmsSecurityAlerts {
 
     static synchronized boolean reserve(String type, long interval, long now) {
 
+        // Each committed blocklist addition warrants its own notification, even during a burst.
+        if ("ip_blocklist_added".equals(type) || "ip_blocklist_auto_added".equals(type)) {
+            return true;
+        }
         Long last = sent.getIfPresent(type);
         if (last != null && now - last < interval) {
             return false;

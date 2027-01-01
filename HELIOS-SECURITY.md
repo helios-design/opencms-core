@@ -143,7 +143,7 @@ The incident log is `opencms-security-incidents.log`. Monitor denied JSP writes,
 
 The optional [`alert-sender` setting](README-HELIOS-SECURITY.md) overrides the SMTP envelope sender and From header for incident alerts only. It accepts a single bare email address. Omission preserves the configured OpenCms mail sender.
 
-The defaults are `email-alerts=true`, `alert-recipient=opsec@heliosdesign.co.za` and `alert-interval-minutes=15`. Every denied JSP operation is logged. The first event of each type queues email in servlet mode. The next eligible event includes the count suppressed since the previous alert. There is no scheduled digest. Delivery is best effort. Monitor queue and SMTP errors. No real recipient is contacted by the local SMTP test.
+The defaults are `email-alerts=true`, `alert-recipient=opsec@heliosdesign.co.za` and `alert-interval-minutes=15`. Every denied JSP operation is logged. Each [IP blocklist addition or automatic renewal](README-HELIOS-SECURITY.md#automatically-block-abusive-addresses) queues its own email in servlet mode. For other types, the first event in each alert interval queues email. The next eligible event includes the count suppressed since the previous alert. There is no scheduled digest. Delivery is best effort. Monitor queue and SMTP errors. No real recipient is contacted by the local SMTP test.
 
 ## Upload review (3.3)
 
