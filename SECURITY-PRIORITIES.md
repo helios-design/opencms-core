@@ -1,10 +1,11 @@
 # OpenCms authentication and interface security priorities
 
-Reviewed 30 December 2026. This list tracks the current authentication work alongside the [security roadmap](SECURITY-ROADMAP.md). Implementation status refers to this repository. Production deployment and verification are separate.
+Reviewed 1 January 2027. This list tracks the current authentication work alongside the [security roadmap](SECURITY-ROADMAP.md). Implementation status refers to this repository. Production deployment and verification are separate.
 
 | Priority | Work | Status |
 |---|---|---|
 | High | Persist account and account/IP lockouts across restarts | Implemented. [MySQL migration](MYSQL-LOGIN-FAILURES.md) required before upgrade. |
+| High | Manage persistent IP and CIDR blocks for login and password recovery | Implemented. [Rollout and administration](README-HELIOS-SECURITY.md#login-and-password-recovery-ip-blocklist). Verify MySQL permissions and the trusted client IP in staging. |
 | High | Share separate IP-wide and other Helios rate limits across nodes | Open. These counters remain in memory. |
 | High | Make public login failures consistent for unknown, incorrect, disabled and locked accounts | Open. Check response body, status and timing. |
 | High | Disable public personal data requests and existing download links | Implemented and tested locally. Authorized Workplace reports retained. |
@@ -19,6 +20,8 @@ Reviewed 30 December 2026. This list tracks the current authentication work alon
 | Deferred | Change persistent login token behavior during temporary account lockouts | Leave unchanged. |
 
 ## Verification history
+
+**1 January 2027** — Built `opencms.jar` and passed 47 targeted tests across seven suites. [Blocklist tests](test/org/opencms/security/TestIpBlocklist.java) cover automatic creation on HSQLDB, administrator permissions, panel construction, IP matching, login and recovery restrictions, cross-node refresh and failed reloads. Live MySQL and browser verification remain pending.
 
 **30 December 2026** — Built `opencms.jar` with persistent account and account/IP lockouts. All 40 tests passed across TestLoginFailureStore, TestLoginAndPasswordHandler, TestConfiguration, TestHeliosSecurity, TestLoginAudit and TestDisabledInterfaces. [Persistence tests](test/org/opencms/db/TestLoginFailureStore.java) reopened a disk-backed HSQLDB database and covered concurrent updates, transaction rollback, expiry and reset. The MySQL migration matches the setup SQL. Run it in MySQL staging before production. Existing memory-only counts cannot be migrated.
 

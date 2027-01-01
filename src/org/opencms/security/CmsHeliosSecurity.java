@@ -56,6 +56,7 @@ public final class CmsHeliosSecurity {
     final long reauth;
     final CmsWorkplaceAccess allowlist;
     final CmsAuthenticationLimits limits;
+    private final CmsIpBlocklist blocklist;
     final Semaphore hashes;
 
     CmsHeliosSecurity(Map<String, String> values, Path config) {
@@ -77,11 +78,15 @@ public final class CmsHeliosSecurity {
         allowlist = flag(values, "workplace-allowlist", false)
         ? CmsWorkplaceAccess.load(config.resolve("helios-workplace-allowlist.xml"))
         : null;
+        blocklist = new CmsIpBlocklist(
+            flag(values, "ip-blocklist-enabled", true),
+            number(values, "ip-blocklist-refresh-seconds", 300));
         limits = new CmsAuthenticationLimits(
             number(values, "failures-per-ip-minute", 20),
             number(values, "failures-per-account-quarter-hour", 15),
             minutes(values, "ip-block-minutes", 30),
-            number(values, "resets-per-hour", 3));
+            number(values, "resets-per-hour", 3),
+            blocklist);
     }
 
     public static void configure(Map<String, String> values, String config) {
@@ -159,6 +164,11 @@ public final class CmsHeliosSecurity {
         if (discloseOpenCmsVersion) {
             response.setHeader(CmsRequestUtil.HEADER_SERVER, OpenCms.getSystemInfo().getVersion());
         }
+    }
+
+    public CmsIpBlocklist blocklist() {
+
+        return blocklist;
     }
 
     /** Whether web users must meet the Workplace password policy when signing in. */

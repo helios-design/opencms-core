@@ -45,8 +45,11 @@ public final class CmsAuthenticationLimits {
     private final int accountLimit;
     private final long block;
     private final int resets;
+    private final CmsIpBlocklist blocklist;
 
-    CmsAuthenticationLimits(int ipLimit, int accountLimit, long block, int resets) {
+    CmsAuthenticationLimits(int ipLimit, int accountLimit, long block, int resets, CmsIpBlocklist blocklist) {
+
+        this.blocklist = blocklist;
 
         this.ipLimit = ipLimit;
         this.accountLimit = accountLimit;
@@ -73,6 +76,8 @@ public final class CmsAuthenticationLimits {
     }
 
     public void check(String user, String ip) throws CmsAuthentificationException {
+
+        blocklist.checkLogin(user, ip);
 
         if (user == null
             || user.length() > 512
@@ -109,6 +114,10 @@ public final class CmsAuthenticationLimits {
     }
 
     public boolean resetAllowed(String user, String ip) {
+
+        if (!blocklist.resetAllowed(user, ip)) {
+            return false;
+        }
 
         if (user == null
             || user.length() > 512

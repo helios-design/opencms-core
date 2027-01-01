@@ -282,7 +282,9 @@ public class TestLoginAndPasswordHandler extends OpenCmsTestRunner {
             assertEquals(root, setup.loginUser(root, "admin"));
             Assertions.assertThrows(CmsException.class, () -> admin.setPassword(root, "weak"));
             admin.setPassword(name, strong);
-            CmsHeliosSecurity.configure(java.util.Map.of("enforce-web-user-login-strength", "true"), ".");
+            CmsHeliosSecurity.configure(
+                java.util.Map.of("enforce-web-user-login-strength", "true", "ip-blocklist-enabled", "false"),
+                ".");
             checks.set(0);
             Assertions.assertThrows(
                 CmsAuthentificationException.class,

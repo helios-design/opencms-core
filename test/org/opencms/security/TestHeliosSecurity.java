@@ -243,7 +243,7 @@ public class TestHeliosSecurity extends OpenCmsTestRunner {
     @Test
     public void testLimits() throws Exception {
 
-        CmsAuthenticationLimits limits = new CmsAuthenticationLimits(2, 3, 60000, 1);
+        CmsAuthenticationLimits limits = new CmsAuthenticationLimits(2, 3, 60000, 1, new CmsIpBlocklist(false, 300));
         limits.failure("one", "a");
         limits.failure("two", "a");
         Assertions.assertThrows(CmsAuthentificationException.class, () -> limits.check("three", "a"));

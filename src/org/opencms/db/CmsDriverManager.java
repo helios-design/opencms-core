@@ -6032,6 +6032,14 @@ public final class CmsDriverManager implements I_CmsEventListener {
         if (CmsStringUtil.isEmptyOrWhitespaceOnly(password)) {
             throw new CmsDbEntryNotFoundException(Messages.get().container(Messages.ERR_UNKNOWN_USER_1, userName));
         }
+        String clientIp = org.opencms.security.CmsHeliosSecurityFilter.clientIp();
+        if (clientIp != null) {
+            // A cloned or programmatic context may carry a different address.
+            remoteAddress = clientIp;
+            if (!dbc.currentUser().isGuestUser()) {
+                CmsHeliosSecurity.get().blocklist().checkLogin(userName, clientIp);
+            }
+        }
         if (dbc.currentUser().isGuestUser()) {
             CmsHeliosSecurity.get().limits().check(userName, remoteAddress);
             // The user driver verifies the password during readUser. Skip that work for locked user/IP pairs.

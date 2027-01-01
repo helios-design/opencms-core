@@ -168,6 +168,23 @@ Include your own management address and an emergency access route. The template 
 
 Confirm access from an allowed network and a 404 with a `workplace_ip_denied` event from another network. To recover from lockout, set the value to `false` on disk and restart Tomcat.
 
+### Login and password recovery IP blocklist
+
+The blocklist is enabled by default and starts empty. It applies to password logins for Workplace and web users, forgot-password requests and use of recovery links. Blocked requests do not spend login attempts or queue recovery mail. The recovery request still shows the generic response. Rules leave public browsing, existing sessions and persistent login tokens alone. The Workplace allowlist remains a separate restriction.
+
+**Upgrade.** Install the updated `WEB-INF/lib/opencms.jar` on each node and restart Tomcat. Fresh setup creates `CMS_IP_BLOCKLIST`. On an existing installation, OpenCms checks the user database at startup and creates the table if missing. No manual SQL or XML edit is required for this feature. Grant the user pool account `CREATE` for initial creation and retain `SELECT`, `INSERT`, `UPDATE` and `DELETE` on the table. Check the logs for `ip_blocklist_load_failed` before directing traffic to a node.
+
+To override the defaults, edit these entries under `<helios-security>` in `WEB-INF/config/opencms-system.xml` and restart each node.
+
+```xml
+<setting name="ip-blocklist-enabled">true</setting>
+<setting name="ip-blocklist-refresh-seconds">300</setting>
+```
+
+**Manage rules.** Verify that Tomcat supplies the actual client IP first. A proxy address shared by users could block everyone. Sign in as a root administrator and open **Workplace → Administration → IP Blocklist**. Enter a numeric IP or CIDR such as `192.0.2.45`, `198.51.100.0/24` or `2001:db8:1234::/48`. Review the normalized network, supply a reason and choose a duration, UTC expiry or permanent block. The app rejects /0 and prevents enabling a rule that includes your current address. Networks broader than IPv4 /16 or IPv6 /48 require confirmation. Use **Test IP address** to find all active matches, including overlapping rules. Changes require a recent login.
+
+**Refresh and recovery.** Saves take effect locally immediately. Other nodes read the shared table every five minutes by default. **Refresh** reloads the current node. Expired rules stop matching without waiting for a refresh. If a reload fails, the node keeps its last valid rules. If it has never loaded a valid list, it denies password login and recovery until a retry succeeds. Correct database access or invalid rules and verify the next refresh. For an accidental lockout, use an unaffected admin address to disable the rule. As an emergency measure, setting `ip-blocklist-enabled` to `false` and restarting suspends enforcement and the admin app while preserving the table. Correct the offending row before re-enabling and restarting.
+
 ## 7. Service accounts
 
 **No Java callers are authorized by default.** In Accounts, create or edit an enabled user, open Authentication and select **Service account**. Review its roles and groups. Conversion revokes sessions and tokens and stops password sign-in. Coordinate deployment with any library that previously used a password.

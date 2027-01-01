@@ -65,6 +65,7 @@ import org.opencms.ui.apps.linkvalidation.CmsLinkValidationConfiguration;
 import org.opencms.ui.apps.linkvalidation.CmsLinkValidationExternalConfiguration;
 import org.opencms.ui.apps.linkvalidation.CmsLinkValidationFolder;
 import org.opencms.ui.apps.lists.CmsListManagerConfiguration;
+import org.opencms.ui.apps.ipblocklist.CmsIpBlocklistConfiguration;
 import org.opencms.ui.apps.logfile.CmsLogFileConfiguration;
 import org.opencms.ui.apps.modules.CmsModuleAppConfiguration;
 import org.opencms.ui.apps.projects.CmsProjectManagerConfiguration;
@@ -842,6 +843,7 @@ public class CmsWorkplaceAppManager {
                 new CmsShellAppConfiguration(),
                 new CmsResourceTypeAppConfiguration(),
                 new CmsUserDataAppConfiguration(),
+                new CmsIpBlocklistConfiguration(),
                 new CmsUnusedContentFinderConfiguration(),
                 new CmsDateSearchConfiguration()));
 

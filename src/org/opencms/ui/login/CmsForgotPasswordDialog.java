@@ -33,7 +33,6 @@ import org.opencms.gwt.CmsVfsService;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsHeliosSecurity;
-import org.opencms.security.CmsHeliosSecurityFilter;
 import org.opencms.security.CmsOrganizationalUnit;
 import org.opencms.security.CmsSecurityAlerts;
 import org.opencms.security.CmsUserLog;
@@ -138,7 +137,9 @@ public class CmsForgotPasswordDialog extends VerticalLayout implements I_CmsHasB
                 String selectedOu = getSelectedOrgUnit();
                 String fullName = CmsStringUtil.joinPaths(selectedOu, m_userField.getValue());
                 String email = m_emailField.getValue();
-                if (CmsHeliosSecurity.get().limits().resetAllowed(fullName, CmsHeliosSecurityFilter.clientIp())) {
+                if (CmsHeliosSecurity.get().limits().resetAllowed(
+                    fullName,
+                    CmsVaadinUtils.getRequest().getRemoteAddr())) {
                     CmsSecurityAlerts.submit(() -> sendPasswordResetLink(CmsLoginUI.m_adminCms, fullName, email));
                     CmsUserLog.logPasswordResetRequest(A_CmsUI.getCmsObject(), fullName);
                 }

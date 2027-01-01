@@ -37,6 +37,7 @@ import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
 import org.opencms.main.CmsRuntimeException;
 import org.opencms.main.OpenCms;
+import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsOrganizationalUnit;
 import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.ui.A_CmsUI;
@@ -490,6 +491,12 @@ public class CmsLoginUI extends A_CmsUI {
     public void showForgotPasswordView(String authToken) {
 
         try {
+            if (!CmsHeliosSecurity.get().blocklist().resetTokenAllowed(
+                null,
+                CmsVaadinUtils.getRequest().getRemoteAddr())) {
+                A_CmsUI.get().setError(CmsVaadinUtils.getMessageText(Messages.GUI_PWCHANGE_INVALID_TOKEN_0));
+                return;
+            }
             CmsTokenValidator validator = new CmsTokenValidator();
             String validationResult = validator.validateToken(
                 m_adminCms,

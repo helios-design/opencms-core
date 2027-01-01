@@ -1868,6 +1868,7 @@ public final class OpenCmsCore {
             throw new CmsInitException(Messages.get().container(Messages.ERR_CRITICAL_INIT_ADMINCMS_0), e);
         }
         m_configAdminCms = adminCms;
+        CmsHeliosSecurity.get().blocklist().start(m_executor, m_configurationManager.getConfiguration().get("db.user.pool"));
 
         m_repositoryManager.initializeCms(adminCms);
         // now initialize the other managers

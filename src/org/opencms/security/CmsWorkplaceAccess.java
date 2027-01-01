@@ -40,23 +40,7 @@ import com.google.common.net.InetAddresses;
 /** Numeric IPv4 and IPv6 networks. Never resolve host names from the policy or request. */
 final class CmsWorkplaceAccess {
 
-    private record Network(byte[] bytes, int prefix) {
-
-        boolean contains(byte[] address) {
-
-            if (bytes.length != address.length) {
-                return false;
-            }
-            for (int bit = 0; bit < prefix; bit++) {
-                if (((bytes[bit / 8] ^ address[bit / 8]) & (128 >> (bit % 8))) != 0) {
-                    return false;
-                }
-            }
-            return true;
-        }
-    }
-
-    private final List<Network> networks = new ArrayList<>();
+    private final List<CmsIpNetwork> networks = new ArrayList<>();
 
     static CmsWorkplaceAccess load(Path path) {
 
@@ -74,14 +58,7 @@ final class CmsWorkplaceAccess {
                     if (!"allow".equals(entry.getTagName())) {
                         throw new IllegalArgumentException("Expected allow");
                     }
-                    String[] parts = entry.getTextContent().trim().split("/", -1);
-                    byte[] address = InetAddresses.forString(parts[0]).getAddress();
-                    int bits = address.length * 8;
-                    int prefix = parts.length == 1 ? bits : Integer.parseInt(parts[1]);
-                    if (parts.length > 2 || prefix < 0 || prefix > bits) {
-                        throw new IllegalArgumentException("Invalid network prefix");
-                    }
-                    policy.networks.add(new Network(address, prefix));
+                    policy.networks.add(CmsIpNetwork.parse(entry.getTextContent().trim()));
                 }
             }
             if (policy.networks.isEmpty()) {

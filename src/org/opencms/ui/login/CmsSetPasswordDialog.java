@@ -33,6 +33,7 @@ import org.opencms.main.CmsException;
 import org.opencms.main.CmsLog;
 import org.opencms.main.OpenCms;
 import org.opencms.security.CmsAuthentificationException;
+import org.opencms.security.CmsHeliosSecurity;
 import org.opencms.security.CmsHeliosSecurityFilter;
 import org.opencms.security.CmsSecurityIncidentLog;
 import org.opencms.security.CmsUserLog;
@@ -84,11 +85,17 @@ public class CmsSetPasswordDialog extends CmsChangePasswordDialog {
         if ((m_user == null) || m_user.isManaged()) {
             return;
         }
+        if (!allowed()) {
+            return;
+        }
         String password1 = m_form.getPassword1();
         String password2 = m_form.getPassword2();
         if (validatePasswords(password1, password2)) {
             maybeCheckSecondFactor((CmsSecondFactorInfo secondFactorInfo) -> {
                 try {
+                    if (!allowed()) {
+                        return;
+                    }
                     CmsTwoFactorAuthenticationHandler twoFactorHandler = OpenCms.getTwoFactorAuthenticationHandler();
                     CmsUser latest = m_cms.readUser(m_user.getId());
                     if (twoFactorHandler.needsTwoFactorAuthentication(latest)
@@ -125,6 +132,19 @@ public class CmsSetPasswordDialog extends CmsChangePasswordDialog {
                 }
             });
         }
+    }
+
+    private boolean allowed() {
+
+        if (CmsHeliosSecurity.get().blocklist().resetTokenAllowed(
+            m_user.getName(),
+            CmsVaadinUtils.getRequest().getRemoteAddr())) {
+            return true;
+        }
+        m_form.setErrorPassword1(
+            new UserError(Messages.get().getBundle(m_locale).key(Messages.GUI_PWCHANGE_INVALID_TOKEN_0)),
+            OpenCmsTheme.SECURITY_INVALID);
+        return false;
     }
 
     /**
